@@ -2,86 +2,63 @@
 
 ## Product Shape
 
-`tm2020-mcp` is a local admin/developer workbench for Kacky and Trackmania 2020. Kontrol
-already controls the server; this MCP should help admins and developers inspect, debug,
-prototype, and validate things around the game client/editor that are awkward to reason
-about from chat commands alone.
+`tm2020-mcp` is a local workbench for building Trackmania 2020 Kacky maps. It learns what
+real Kacky maps are made of from their `.Map.Gbx` files, and it places blocks in the map editor
+through the OpenPlanet bridge. Kontrol already controls the servers; this repo never duplicates
+it.
 
-## Current Design Principles
+## Design Principles
 
-- **Local first:** the bridge listens on localhost and targets the running Trackmania
-  client/OpenPlanet plugin.
-- **Nerd tooling, not player commands:** prefer diagnostics, previews, lab tools, and
-  safe experiments over duplicating Kontrol actions.
-- **Small surfaces:** expose narrow MCP tools with clear inputs and readable outputs.
-- **Safe UI experiments:** distinguish map-editor ManiaLink preview from Interface
-  Designer paste/import. Designer fragments are intentionally static and minimal.
-- **Source-linked docs:** keep OpenPlanet and ManiaLink notes curated with URLs so agents
-  can reason quickly and verify upstream when needed.
+- **Learn from files first.** Everything that can be answered from a map file is answered
+  with GBX.NET and needs no running game. The bridge is for placing, not for learning.
+- **Measured, not assumed.** A grid convention or corpus fact comes from parsing real maps,
+  with the sample size, and goes into `docs/tm2020-map-geometry.md`. Editor and engine
+  behaviour goes into the vault (`openplanet/`), marked measured, documented or open.
+- **No map files in git.** Corpora and indexes stay local: the maps belong to their mappers,
+  and the repo is public.
+- **Local first.** The bridge listens on localhost only.
+- **Small surfaces.** Narrow MCP tools with clear inputs and readable outputs.
 
 ## Core Workflows
 
-### ManiaLink / HUD Lab
+### Learn from a corpus
 
-Use the bridge to preview raw ManiaLink XML in the map editor and use local tools to
-inspect or produce paste-safe Interface Designer fragments.
+`index_map_corpus` reads a folder of maps, one subfolder per edition (KR1 to KR7), and reports
+per edition: block and item vocabulary, spawn and finish placement, spawn-to-finish distance,
+height drop, map height and author time. Base maps mark terrain fill as canvas. The JSON index
+keeps every map's facts, so each summary traces back to the maps behind it.
 
-Useful outputs:
+### Learn shapes and motifs
 
-- static Designer fragments
-- interactive-control reports
-- crash-risk explanations
-- small widget examples
+`learn_map_block_connections` and `learn_map_motif` measure block shapes and multi-block
+structures (loops, reset runs) around an anchor block.
 
-### EmojiChat Lab
+### Place in the editor
 
-Use local analysis to debug Kacky chat rendering issues before trying them live.
+`create_map`, `stamp_map_motif` and `remove_map_block` drive the running editor through the
+bridge. `write_free_blocks` writes free blocks into a map file directly.
 
-Useful outputs:
+## Known Limits
 
-- parsed emoji shortcodes
-- unknown emoji warnings
-- Trackmania format-code detection
-- ManiaLink-safe text
-- small label preview fragments
-
-Media compatibility findings are recorded in
-[`docs/emoji-chat-investigation.md`](docs/emoji-chat-investigation.md). The current
-evidence says static 7TV WebP works directly, animated 7TV WebP/AVIF/GIF does not, and
-animated emotes should be mirrored as remote VP9 WEBM with alpha.
-
-### ManiaLink Event Inspector
-
-Use the bridge event buffer to store recent event payloads from probes or future
-ManiaLink scripts. Use local XML inspection to identify controls that should produce
-events.
-
-Current event inspector is intentionally simple:
-
-- `POST /manialink/events` records a payload
-- `GET /manialink/events` returns recent payloads
-- `POST /manialink/events/clear` clears the buffer
-
-Future work can attach actual in-game UI probes that POST clicked control IDs/actions
-into this buffer.
+- Nothing models the car. No tool can say whether a jump lands, so a placed or generated map
+  needs a human playtest.
+- A map file does not record block sizes, so multi-cell blocks are not rotated correctly yet.
+- Ground removers that mappers copied under their own paths are not recognised as canvas.
 
 ## Non-Goals
 
 - Replacing Kontrol.
 - Hosting public services.
-- Committing large raw API documentation dumps.
-- Assuming Interface Designer accepts the same XML as map-editor preview.
-- Treating video/GPS UI as solved until static `<video>` playback and runtime click
-  control are tested in the target Trackmania contexts.
+- ManiaLink, HUD or chat tooling. Those left this repo in 2026-12.
 
 ## Validation Contract
 
-Every behavior change should have tests where practical. Before pushing:
+Every behaviour change starts with a failing test. Before pushing:
 
 ```bash
 dotnet build
 dotnet test --no-build
 ```
 
-For AngelScript/OpenPlanet changes, also validate by reloading the plugin in OpenPlanet
-when a running Trackmania client is available.
+For AngelScript/OpenPlanet changes, also reload the plugin in OpenPlanet when a running
+Trackmania client is available.

@@ -7,7 +7,6 @@ obj/
 *.user
 *.suo
 TestResults/
-docs/openplanet/raw/
 var/
 
 # Local map corpora used for grid analysis; keep the binaries out of git.
@@ -39,3 +38,7 @@ refs/*
 # Runtime logs. Openplanet writes Openplanet.log next to the game and it records local
 # paths, the Nadeo account id and hardware identifiers, so it must never be committed.
 *.log
+
+# Corpus indexes written by index_map_corpus. They list other mappers' maps.
+corpus-index.json
+*.corpus-index.json

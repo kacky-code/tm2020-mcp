@@ -1,30 +1,32 @@
 # TM2020 MCP
 
-Local MCP tooling for Trackmania 2020 through an OpenPlanet plugin bridge.
+Local MCP tooling for building Trackmania 2020 Kacky maps: learn what real maps are made of
+from their `.Map.Gbx` files, and place blocks in the map editor through an OpenPlanet plugin
+bridge.
 
 The project has two pieces:
 
-- `openplanet-plugin/TM2020Bridge` - an OpenPlanet plugin that exposes a tiny HTTP server on `127.0.0.1:29100`.
-- `src/Tm2020Mcp` - a .NET MCP server that calls the bridge and exposes Trackmania tools to an AI agent.
+- `src/Tm2020Mcp` - a .NET MCP server. Its map tools read `.Map.Gbx` files with GBX.NET and need
+  no running game.
+- `openplanet-plugin/TM2020Bridge` - an OpenPlanet plugin that exposes a tiny HTTP server on
+  `127.0.0.1:29100`, so the MCP can create maps and place blocks in the running editor.
+
+Measured editor and engine behaviour lives in the vault (`kacky-code/vault`, `openplanet/`), not
+here. Grid conventions measured from map files live in
+[`docs/tm2020-map-geometry.md`](docs/tm2020-map-geometry.md).
 
 ## Current Capabilities
 
-- Check whether the OpenPlanet bridge and TM2020 editor are active.
-- Preview raw ManiaLink XML in the map editor with `PluginMapType.ManialinkText`.
-- Preview ManiaLink XML from a local file.
-- Clear the current ManiaLink preview.
-- Trigger map-editor autosave.
-- Create a new map in the editor, place and remove blocks, and save it to disk (`create_map`,
-  `remove_map_block`). Needs the game at the main menu with no editor open.
-- Read saved maps straight off disk with GBX.NET, with no running game: list a map's blocks
-  (`inspect_map_gbx`), derive what a block direction means in world coordinates by counting
-  neighbours across a corpus (`analyze_map_block_directions`), and walk a track from its start
-  block to check the road actually connects (`verify_map_track`).
-- Detect whether the map editor, Interface Designer, or module editor is active.
-- Validate ManiaLink XML against Trackmania 2020 constraints before pushing it into the game (`validate_manialink_xml`, `validate_manialink_file`). Checks the v3 dialect, element names, media formats the client can actually decode, the 320x180 coordinate space, script-event wiring, duplicate ids, and Interface Designer paste-safety. Rules and their evidence: [`docs/manialink-tm2020.md`](docs/manialink-tm2020.md).
-- Fetch every http(s) media URL in ManiaLink XML and report what the game will silently fail to render (`check_manialink_media`): dead URLs, non-200s, a web page served where a media file was expected, and animated WebP confirmed from its VP8X header. Needs no running game.
-
-Interface Designer support is diagnostic-only for now. The bridge can detect `CGameEditorManialink`, but XML injection currently targets the map editor's `PluginMapType.ManialinkText` path.
+- Index a corpus of maps with no running game (`index_map_corpus`): per edition, the blocks and
+  items used and by how many maps, spawn and finish placement, spawn-to-finish distance, height
+  drop, map height and author time. Base maps (empty canvases) can be passed in so terrain fill
+  is counted as canvas, not as route vocabulary.
+- Read one map's blocks (`inspect_map_gbx`), derive block directions and shapes from a corpus
+  (`analyze_map_block_directions`, `learn_map_block_connections`), learn multi-block motifs
+  (`learn_map_motif`), and write free blocks into a map file (`write_free_blocks`).
+- Check whether the bridge and the map editor are active, create a new map, place and remove
+  blocks, stamp motifs, autosave and save (`create_map`, `stamp_map_motif`, `remove_map_block`).
+  Needs the game.
 
 ## Requirements
 
@@ -104,7 +106,7 @@ different arguments and will fail confusingly.
 Expected:
 
 ```json
-{"running":true,"editor_open":false,"map_editor":false,"interface_designer":false,"module_editor":false,"manialink_preview":false}
+{"running":true,"editor_base":false,"map_editor":false}
 ```
 
 No response means the plugin is not loaded. Check the Openplanet log.
@@ -142,60 +144,8 @@ and any later C# change is ignored until you rebuild. `.mcp.json` omits it for t
 
 Ask the agent to call `get_tm2020_status`. It should report the same thing step 5 did.
 
-`validate_manialink_xml` works with no game running at all, so it is the cheapest way to confirm
-the MCP server itself is wired up correctly.
-
-### 9. Optional: run the W7 readback probe
-
-Mostly superseded. The layer readback it proved now ships in the bridge itself, as
-`GET /layers` and the `list_ui_layers` / `get_ui_layer_xml` tools. Keep the probe for the
-image-quad tally, which the endpoints do not cover.
-
-Throwaway probe answering wayfinder ticket W7 (see `WAYFINDER-MAP.md`): whether server-delivered
-UI layers really expose a walkable page, and whether a failed image load is detectable.
-
-```powershell
-Remove-Item -Recurse -Force "$PluginDir\_W7Probe" -ErrorAction SilentlyContinue
-Copy-Item -Recurse "$Repo\openplanet-plugin\_W7Probe" "$PluginDir\_W7Probe"
-```
-
-Reload plugins, **join a server** (the local docker dev-server is ideal, and a public server works
-too since the probe only reads), then use **Plugins > W7 Readback Probe: dump UI layers**.
-
-Output goes to the Openplanet log, reachable from the Openplanet overlay. It reports the layer
-count, and per layer the attach id, visibility, whether its ManiaScript is running, the control
-count, and an image-quad tally of `loaded / pending / failed` with a line per failure.
-
-`ClientManiaAppPlayground is null` means you are not on a server yet.
-
-Delete the folder when it has answered its question.
-
-## Reading The Game's Own HUD
-
-A Nadeo UI module cannot be read from source: the module scripts ship inside the title pack and
-are not published. The XML they produce is readable live, which is the half that matters when you
-are trying to match their look or work out what an API call actually draws.
-
-```text
-list_ui_layers            list the server-sent HUD layers on your client
-get_ui_layer_xml <index>  return one layer's ManiaLink XML
-```
-
-Or straight from the bridge:
-
-```bash
-curl -4 -sS --max-time 3 http://127.0.0.1:29100/layers
-curl -4 -sS --max-time 3 http://127.0.0.1:29100/layers/7
-```
-
-This reads **your own client**, so Trackmania must be running with the bridge plugin loaded, and
-you must be **connected to a server**. In the menus there is no playground and the response says
-`"connected": false` rather than returning an empty list, because "no layers" and "not in a game"
-are different answers.
-
-`attachId` is `Unassigned` on every layer in Trackmania 2020, so it cannot identify anything. Use
-the `tag` field, the `<manialink>` opening tag, which carries the id. Indexes shift as layers come
-and go, so list before you fetch.
+`inspect_map_gbx` on any saved map works with no game running at all, so it is the cheapest
+way to confirm the MCP server itself is wired up correctly.
 
 ## Native .NET Or Docker?
 
@@ -256,7 +206,7 @@ curl -4 -sS --max-time 3 http://127.0.0.1:29100/status
 Example response:
 
 ```json
-{"running":true,"editor_open":true,"map_editor":true,"interface_designer":false,"module_editor":false,"manialink_preview":false}
+{"running":true,"editor_base":true,"map_editor":true}
 ```
 
 ## Run Native .NET
@@ -380,9 +330,6 @@ On Linux, `host.docker.internal` may require host-gateway mapping:
 
 - `set_openplanet_bridge_url(url)` - override the bridge base URL. Defaults to `http://127.0.0.1:29100`.
 - `get_tm2020_status()` - show bridge/editor state.
-- `preview_manialink_xml(xml)` - push raw ManiaLink XML to the map editor.
-- `preview_manialink_file(path)` - read an XML file from disk and preview it.
-- `clear_manialink_preview()` - clear the current preview.
 - `autosave_map_editor()` - trigger map-editor autosave.
 - `remove_map_block(x, z, y?, probe?)` - remove one grid block from the open editor, reporting
   what was there. `probe` additionally reads engine state off the deleted block's handle; see
@@ -394,6 +341,9 @@ On Linux, `host.docker.internal` may require host-gateway mapping:
   editor is open so it cannot discard unsaved work. `saveAs` is relative to the user Maps
   folder and may name a subfolder: `"MCP/dummy.Map.Gbx"` writes
   `Documents/Trackmania/Maps/MCP/dummy.Map.Gbx`. The map's internal name stays `Unnamed`.
+- `index_map_corpus(path, outputPath?, baseMapsPath?)` - parse every map under `path`, one
+  subfolder per edition, and write a per-map JSON index beside the folder. Returns a
+  per-edition summary. See "Map Corpus" below.
 - `inspect_map_gbx(path, nameFilter?, limit?)` - list the blocks of a `.Map.Gbx` with
   coordinates and directions. Free blocks are marked; they carry a rotation, not a grid
   direction.
@@ -415,16 +365,6 @@ On Linux, `host.docker.internal` may require host-gateway mapping:
 - `write_free_blocks(sourcePath, outputPath, blocksJson, cells?)` - write free blocks into a
   copy of a map at explicit world positions and rotations, with no game running. This places
   geometry the editor plugin API cannot express at all.
-- `get_recent_manialink_events()` - show recent ManiaLink event payloads recorded by the bridge.
-- `record_manialink_event(body)` - manually record an event payload in the bridge buffer.
-- `clear_manialink_events()` - clear the bridge event buffer.
-- `inspect_manialink_interactions(xml)` - list interactive `label`/`quad` controls from XML.
-- `analyze_emoji_chat_message(message, knownEmojiNames?)` - parse EmojiChat shortcodes,
-  Trackmania format codes, unknown emoji, and ManiaLink-safe text.
-- `build_emoji_chat_preview_xml(message, knownEmojiNames?)` - generate a small paste-safe
-  XML fragment for one EmojiChat line.
-- `build_manialink_video_probe_xml(data, music?, play?, hidden?)` - generate a small
-  ManiaLink document with a `<video>` tag for GPS/video experiments.
 
 ## Probing Engine Behaviour
 
@@ -442,10 +382,42 @@ behind:
 }
 ```
 
-That answers E2, E4 and E5 of [`HANDOFF-editor-facts.md`](HANDOFF-editor-facts.md) in one call.
+Its answers are recorded in the vault, `openplanet/Editor Blocks and Items.md`.
 **Reading members off a handle the engine has just freed is the question being asked, and it is
 also the thing that could take the client down**, so the probe is opt-in per request and off by
 default. Run it on a scratch map, which `create_map` will make for you.
+
+## Map Corpus
+
+`index_map_corpus` is the starting point for learning from real maps. Point it at a folder with
+one subfolder per edition:
+
+```text
+index_map_corpus(
+  path: "/home/you/maps/Maps",            # KR1/ ... KR7/, 75 maps each
+  baseMapsPath: "/home/you/No Stadium Base Maps")
+
+525 map(s) in 7 edition(s).
+KR7: 75 map(s)
+  median grid blocks 1252, canvas blocks 724, free blocks 189, items 783; custom items 32829
+  spawn on an item in 27, checkpoints in 4
+  ...
+```
+
+What it reads, per map:
+
+- blocks (grid and free) and items, with world positions; a grid block's world position is
+  `(32x, 8(y - 8), 32z)`, measured in `docs/tm2020-map-geometry.md`
+- waypoints from the `WaypointSpecialProperty` tag (`Spawn`, `Checkpoint`, `LinkedCheckpoint`,
+  `Goal`, `StartFinish`) on blocks and items, so a spawn placed as an item counts
+- finishes and checkpoints as gates: pieces within 64 units of each other count as one
+- map uid, author login and author time
+
+Blocks that appear in any base map count as canvas. That keeps ground removers and water fill
+out of the vocabulary. A mapper's own copy of a remover under another path is not matched.
+
+The JSON index carries every map's counts and structure, so a summary can be traced to the
+maps behind it. Keep both the maps and the index out of git: the maps belong to their mappers.
 
 ## Map Analysis
 
@@ -497,117 +469,19 @@ whole, rotated, refusing to half-build one. Note that the engine's own `DecoWall
 `Structure*` blocks cannot be stamped back - they are generated, not authored - so motifs
 exclude them by default.
 
+Multi-cell blocks are not rotated correctly yet. A multi-cell block's `Coord` is its minimum
+corner, which moves when the block turns, and a map file does not record block sizes. Motifs
+learned around multi-cell blocks are unreliable until the bridge can read sizes from the game.
+
 Local map corpora are gitignored. Keep them outside the repo or in an ignored folder.
-
-## Interface Designer Fragments
-
-Interface Designer paste/import is more fragile than the map-editor ManiaLink preview path.
-Use static fragments without an XML declaration, `<manialinks>` wrapper, or `<manialink>`
-wrapper.
-
-Example fragments live in:
-
-```text
-examples/interface-designer/
-```
-
-These examples intentionally avoid runtime/script-only attributes and nodes such as
-`action`, `scriptevents`, `class`, `hidden`, `scroll`, `framemodel`, `frameinstance`, and
-`entry`.
-
-## EmojiChat And Event Debugging
-
-The EmojiChat media investigation is recorded in
-[`docs/emoji-chat-investigation.md`](docs/emoji-chat-investigation.md). Short version:
-static 7TV WebP works in ManiaLinks, animated 7TV WebP/AVIF/GIF does not, and converted
-remote VP9 WEBM with alpha works for animated emotes.
-
-To build the Kacky emote CDN payload from the full EmotesZip library:
-
-```bash
-node scripts/build-emote-cdn.mjs
-```
-
-The script reads top-level `.gif` and `.png` files from `EmotesZip/` by default,
-re-encodes animated GIFs to VP9 alpha WEBM, writes transparent first-frame PNG fallbacks
-to `var/kacky-discord-emotes/static/`, normalizes static PNG emotes into the same static
-directory, writes `var/kacky-discord-emotes/manifest.json`, and runs a dry-run rclone
-upload plan to `kacky-r2:kacky-cdn/emotes/`. If a `.gif` and `.png` share the same
-basename, the animated GIF wins and the standalone static PNG is skipped. If the source
-directory is absent, the script skips re-conversion and keeps the existing WEBMs. The
-manifest is hosted on the CDN at:
-
-On case-insensitive local filesystems, case-only PNG output pairs such as `HUH`/`huh`
-cannot both exist in the same `static/` directory. The script stages those exact-case
-objects under `var/kacky-discord-emotes/static-case-collisions/` and emits targeted
-`rclone copyto` commands so the case-sensitive CDN keys are still uploaded.
-
-```text
-https://cdn.kacky.gg/emotes/manifest.json
-```
-
-The default run never uploads; rclone runs with `--dry-run`. To deploy the generated
-media and manifest with the existing local `kacky-r2` rclone remote, run:
-
-```bash
-node scripts/build-emote-cdn.mjs --execute
-```
-
-After a real upload, purge the Cloudflare cache for `/emotes/*`; old media objects were
-served with `cache-control: public, max-age=31536000, immutable`, so overwriting them will
-not refresh existing edge cache entries. Media and manifest uploads use
-`Cache-Control: public, max-age=86400`.
-
-The rclone remote and bucket/path are configurable when needed:
-
-```bash
-node scripts/build-emote-cdn.mjs \
-  --rclone-remote kacky-r2 \
-  --rclone-path kacky-cdn/emotes
-```
-
-`EMOTE_SOURCE_DIR`, `CDN_BASE_URL`, `RCLONE_REMOTE`, and `RCLONE_PATH` are optional
-environment variables. `CDN_BASE_URL` defaults to `https://cdn.kacky.gg`.
-
-The bridge includes a small rolling ManiaLink event buffer:
-
-```bash
-curl -4 -sS --max-time 3 http://127.0.0.1:29100/manialink/events
-curl -4 -sS --max-time 3 \
-  -H 'Content-Type: application/json' \
-  --data-binary '{"id":"gps","action":"open"}' \
-  http://127.0.0.1:29100/manialink/events
-curl -4 -sS --max-time 3 -X POST http://127.0.0.1:29100/manialink/events/clear
-```
-
-This is currently a debug buffer for probes and future ManiaLink scripts. It does not yet
-automatically capture every in-game click.
-
-## Video / GPS Probe
-
-ManiaLink can include a video element, for example:
-
-```xml
-<video data="file://Media/Videos/gps.webm" music="1" play="1" hidden="1" />
-```
-
-Use `build_manialink_video_probe_xml` to generate a small test document around that tag.
-The open question is not whether the tag exists; it is which Trackmania 2020 contexts
-accept it and whether click-to-play behavior can be wired cleanly from a visible
-ManiaLink control.
 
 ## How To Interact From An Agent
 
 Typical prompt flow:
 
 ```text
-Use the tm2020 MCP. First call get_tm2020_status. If map_editor is true, preview this ManiaLink XML: <manialink version="3">...</manialink>
-```
-
-For file-based widget preview:
-
-```text
-Use preview_manialink_file with C:\path\to\widget.xml, then call get_tm2020_status.
+Use the tm2020 MCP. Index the maps in /home/you/maps/Maps with base maps from
+/home/you/No Stadium Base Maps, then compare KR1 with KR7.
 ```
 
 For Docker setups, either set `TM2020_BRIDGE_URL=http://host.docker.internal:29100` in the MCP config or call:
@@ -644,14 +518,6 @@ curl -4 -sS --max-time 10 \
   http://127.0.0.1:29100/map/save
 ```
 
-Preview an XML file:
-
-```bash
-curl -4 -sS --max-time 5 \
-  --data-binary @/path/to/widget.xml \
-  http://127.0.0.1:29100/manialink/preview
-```
-
 Remove a block, and ask what the engine did to the handle:
 
 ```bash
@@ -659,45 +525,6 @@ curl -4 -sS --max-time 10 \
   -H 'Content-Type: application/json' \
   --data '{"blocks":[{"x":24,"y":-1,"z":24}],"probe":true}' \
   http://127.0.0.1:29100/map/blocks/remove
-```
-
-Clear preview:
-
-```bash
-curl -4 -sS --max-time 5 \
-  -X POST \
-  http://127.0.0.1:29100/manialink/clear
-```
-
-Get current preview XML:
-
-```bash
-curl -4 -sS --max-time 3 http://127.0.0.1:29100/manialink/current
-```
-
-## Kontrol Widget Preview Flow
-
-From any project that can export ManiaLink XML:
-
-```bash
-cd /path/to/your/widget-project
-# Run your project's XML export command.
-```
-
-Then preview a generated XML file:
-
-```bash
-curl -4 -sS --max-time 5 \
-  --data-binary @/path/to/widget.xml \
-  http://127.0.0.1:29100/manialink/preview
-```
-
-Windows PowerShell equivalent:
-
-```powershell
-curl.exe -4 -sS --max-time 5 `
-  --data-binary "@C:\path\to\widget.xml" `
-  http://127.0.0.1:29100/manialink/preview
 ```
 
 ## Development
@@ -713,18 +540,13 @@ The OpenPlanet AngelScript plugin cannot be compiled by `dotnet`; verify it by r
 
 ## Local Reference Docs
 
-Curated Openplanet and ManiaLink notes live in:
+Openplanet, ManiaScript and editor knowledge lives in the vault (`kacky-code/vault`):
+`openplanet/` for measured editor behaviour and AngelScript traps, `maniascript/` for the
+editor plugin API. `docs/openplanet/` keeps only short notes that point there.
 
-```text
-docs/openplanet/
-```
-
-These files are intentionally small, agent-readable summaries with source URLs. They are
-not a full mirror of the Openplanet docs.
-
-[`docs/tm2020-map-geometry.md`](docs/tm2020-map-geometry.md) is the matching reference for the
-block grid: what a block `direction` means in world coordinates, where ground level is, and
-which claims came from parsing 450 real maps with GBX.NET rather than from the editor API.
+[`docs/tm2020-map-geometry.md`](docs/tm2020-map-geometry.md) is the reference for the block
+grid: what a block `direction` means in world coordinates, how grid y maps to world y, and what
+the KR1-KR7 corpus is made of.
 
 ## Notes
 

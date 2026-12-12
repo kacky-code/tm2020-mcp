@@ -4,7 +4,7 @@ What the block grid actually means, measured from real maps rather than inferred
 API. This is the single place these conventions are encoded; `src/Tm2020Mcp/Maps/DummyTrackBuilder.cs`
 applies them and cites this file.
 
-Last reviewed: 2026-08-28
+Last reviewed: 2026-12-12
 
 ## Why measured
 
@@ -72,9 +72,45 @@ campaign corpus:
 road-aligned families. So the table above is a fact about `RoadTech*`, not a global rule:
 verify any new block family against the corpus before assuming it follows.
 
+## Grid to world
+
+Measured 2026-12-12 over the KR1-KR7 corpus (525 maps): of 131,034 items snapped onto a grid
+block, 74,675 sit exactly 8 levels below the block's grid y once their world y is divided by
+8; the rest sit higher, on top of the block. So:
+
+```
+world x = 32 * grid x
+world y = 8 * (grid y - 8)
+world z = 32 * grid z
+```
+
+Grid y=8 is world y=0, and ground level y=9 is world y=8. `MapBlock.WorldPosition`,
+`MapBlock.GridCell` and `FreeBlockPlacement.AtCell` apply this. Before 2026-12-12 they left out
+the offset, so any free-block position derived from a grid cell before then sits 64 units too
+high.
+
+## Waypoints
+
+A block or item is a spawn, checkpoint or finish when its `WaypointSpecialProperty.Tag` says
+so: `Spawn`, `Checkpoint`, `LinkedCheckpoint`, `Goal` or `StartFinish`. The name suffix is only
+a fallback for blocks without a tag. In KR1-KR7:
+
+| Tag | on blocks | on items |
+| --- | --- | --- |
+| Spawn | 435 | 90 |
+| Goal | 7,135 | 388 |
+| Checkpoint | 19 | 8 |
+| LinkedCheckpoint | 13 | 15 |
+| StartFinish | 1 | 0 |
+
+Every map has exactly one spawn, and 90 of them place it as an item. A finish is usually a
+gate built from several pieces (`GateExpandableFinish` side by side), so `MapStructure` merges
+pieces within 64 units into one finish. 106 maps still show more than one finish cluster, up
+to 40. Whether those are separate finishes or gates wider than 64 units is open.
+
 ## Other measured facts
 
-- **Ground level is y=9** in a `48x48Screen155Day` map. The bridge does not hardcode it: a
+- **Ground level is y=9** (world y=8) in a `48x48Screen155Day` map. The bridge does not hardcode it: a
   negative `y` in `POST /map/blocks` triggers an upward `CanPlaceBlock` scan, which found 9
   on its own and will keep working if another decoration differs.
 - `RoadTechStart`, `RoadTechStraight` and `RoadTechFinish` are valid TM2020 Stadium block
@@ -85,7 +121,42 @@ verify any new block family against the corpus before assuming it follows.
 
 ## What the corpus says about Kacky maps
 
-Measured over the same 450 maps, because "generate a Kacky map" turns on these numbers:
+### KR1-KR7, measured 2026-12-12
+
+`index_map_corpus` over the 525 maps of KR1-KR7 (75 each), with the No Stadium base maps as
+canvas. Canvas blocks are terrain fill found in a base map (ground removers, water fill); grid
+blocks below exclude them. Medians per map; distances and heights in world units.
+
+| | KR1 | KR2 | KR3 | KR4 | KR5 | KR6 | KR7 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Grid blocks | 207 | 464 | 707 | 967 | 707 | 953 | 1,252 |
+| Canvas blocks | 111 | 188 | 288 | 266 | 123 | 474 | 724 |
+| Free blocks | 17 | 40 | 98 | 193 | 114 | 283 | 189 |
+| Items | 71 | 189 | 364 | 770 | 402 | 543 | 783 |
+| Custom items (total) | 0 | 846 | 3,460 | 8,857 | 13,297 | 6,749 | 32,829 |
+| Spawn placed as an item | 0 | 4 | 10 | 6 | 18 | 25 | 27 |
+| Maps with checkpoints | 10 | 2 | 1 | 3 | 4 | 2 | 4 |
+| Spawn to nearest finish | 514 | 577 | 573 | 605 | 395 | 539 | 662 |
+| Map height | 184 | 230 | 240 | 242 | 240 | 273 | 307 |
+| Author time (s) | 21.0 | 21.1 | 21.4 | 21.4 | 18.7 | 22.1 | 22.1 |
+
+The maps grow every edition: KR7 places six times the grid blocks of KR1, eleven times the
+items, and spawns on an item in over a third of its maps. The author time stays near 21 s
+throughout. Checkpoints are rare.
+
+Route vocabulary, once canvas is removed, is platforms, structure and special gates:
+`PlatformBase`, `DecoWallBase`, `StructureBase`, `StructureSupportDeadend`,
+`StructurePillar`, `PlatformPlasticWallStraight4`, `GateExpandableSpecialReset` (KR5) and
+`GateExpandableSpecialNoEngine` (KR7, 24 maps). Stock items are mostly lights (`ShowLights`,
+`LightCube2m`, `LightTubeBig*`) and trees.
+
+A mapper's own copy of a ground remover (`GrassRemover2`, `BLOCKS\GrassRemover`,
+`TrenchGroundRemover`) is not in any base map, so it still counts as route vocabulary.
+
+### The earlier 450-map corpus
+
+Measured 2026-08 over 450 KR maps that are no longer on disk. Grid blocks here include
+canvas:
 
 | | |
 | --- | --- |
@@ -224,7 +295,7 @@ Measured on Deep Dip 1 and 2 (4,000 and 4,144 free blocks):
 
 | | Deep Dip | Deep Dip 2 |
 | --- | --- | --- |
-| Free block height | -22 to 1,947 world units (levels -3 to 243) | -10 to 1,895 (levels -1 to 237) |
+| Free block height | -22 to 1,947 world units (grid y 5 to 251) | -10 to 1,895 (grid y 7 to 245) |
 | Tilted (pitch or roll off zero) | 2,204 of 4,000 (**55%**) | 2,164 of 4,144 (**52%**) |
 
 The rotation vocabulary is not arbitrary. Yaw clusters on multiples of 45 degrees - 0, +-45,
@@ -302,12 +373,12 @@ Their most common free blocks are `StructureSupportDeadend`, `StructureBase` and
 `StructureSupportCurve0Out`, and 29-78% of each of those families is tilted: the scaffolding
 of the tower is itself angled geometry, not stacked boxes.
 
-### Length cannot be measured from this corpus
+### Author times
 
-**Zero of 450** KR maps carry an `AuthorTime`; Kacky maps ship unvalidated. So a target like
-"max 10 seconds" cannot be checked against the corpus, and nothing here simulates a car. Route
-length is a block count, not a time, and any claim about how long a generated map takes to
-drive is a guess until someone drives it.
+All 525 KR1-KR7 maps carry an `AuthorTime`: from 6.2 s to 894.4 s, median about 21 s per
+edition (KR5 18.7 s, KR7 22.1 s). An earlier note said none of 450 KR maps had one; that corpus
+is gone and the claim did not hold for these files. An author time is still not proof a map is
+fun or fair. Nothing here simulates a car.
 
 ## Verifying a generated track
 
