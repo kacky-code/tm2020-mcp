@@ -104,8 +104,10 @@ Read these before writing code:
    table in `docs/tm2020-map-geometry.md`). It comes from the 188 human ghosts of the tmanitcheat
    corpus on 22 KR maps. Rerun it on the Nadeo cache once step 3 has run, with `mapsCsv` set to
    KackyGG's `kr-maps.csv`, and replace the table.
-5. **Moving items** into `MapGbxReader` and `CorpusIndex` (per model motion, per map placed count
-   and phase), then a `write_map` tool that turns the "Proven today" builder into code.
+5. **Moving items**: **reader and index done 2026-12-12** (`ItemMotionReader`, `MapItem.Motion`
+   and `Phase`, `MapSummary.MoverModels`, `EditionSummary.Movers`). Proven on koempi-moving-lab
+   (69 movers, 4 models) and KR7 #525 (94 movers, 2,827 still kinematic: the handoff's 2,921 counted
+   both). Still to do: the `write_map` tool that turns the "Proven today" builder into code.
 
 ## Rules that bind this work
 

@@ -75,6 +75,57 @@ public sealed record MapItem(
 {
     /// <summary>True for an embedded custom item, whose model id is a path to an item file.</summary>
     public bool IsCustom => Name.EndsWith(".Gbx", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The motion of a kinematic (moving) item model, or null for an item that never moves.</summary>
+    public ItemMotion? Motion { get; init; }
+
+    /// <summary>The placed item's <c>AnimPhaseOffset</c>, which shifts where its motion starts.</summary>
+    public string Phase { get; init; } = "None";
+}
+
+/// <summary>One step of a motion: its easing, whether it runs backwards, and how long it takes.</summary>
+public sealed record MotionStep(string Ease, bool Reverse, int DurationMs);
+
+/// <summary>
+/// How a moving item moves, flattened from its <c>NPlugDyna_SKinematicConstraint</c>: a slide along
+/// <paramref name="TransAxis"/> between two offsets and a spin around <paramref name="RotAxis"/> between
+/// two angles, each driven by its own steps. A model with both ranges empty is kinematic but still.
+/// </summary>
+public sealed record ItemMotion(
+    string TransAxis,
+    float TransMin,
+    float TransMax,
+    IReadOnlyList<MotionStep> Translation,
+    string RotAxis,
+    float AngleMinDeg,
+    float AngleMaxDeg,
+    IReadOnlyList<MotionStep> Rotation)
+{
+    public bool Translates => TransMax != TransMin && Translation.Count > 0;
+
+    public bool Rotates => AngleMaxDeg != AngleMinDeg && Rotation.Count > 0;
+
+    public bool Moves => Translates || Rotates;
+
+    public int TranslationPeriodMs => Translation.Sum(s => s.DurationMs);
+
+    public int RotationPeriodMs => Rotation.Sum(s => s.DurationMs);
+
+    /// <summary>Records compare lists by reference; two motions are equal when every field and step is.</summary>
+    public bool Equals(ItemMotion? other) =>
+        other is not null
+        && TransAxis == other.TransAxis && TransMin == other.TransMin && TransMax == other.TransMax
+        && RotAxis == other.RotAxis && AngleMinDeg == other.AngleMinDeg && AngleMaxDeg == other.AngleMaxDeg
+        && Translation.SequenceEqual(other.Translation) && Rotation.SequenceEqual(other.Rotation);
+
+    public override int GetHashCode() => HashCode.Combine(TransAxis, TransMin, TransMax, RotAxis, AngleMinDeg, AngleMaxDeg);
+
+    public override string ToString() =>
+        string.Join("; ", new[]
+        {
+            Translates ? $"slide {TransAxis} {TransMin:0.#}..{TransMax:0.#} every {TranslationPeriodMs / 1000f:0.#} s ({string.Join("/", Translation.Select(s => s.Ease).Distinct())})" : null,
+            Rotates ? $"spin {RotAxis} {AngleMinDeg:0.#}..{AngleMaxDeg:0.#} deg every {RotationPeriodMs / 1000f:0.#} s" : null,
+        }.Where(s => s is not null).DefaultIfEmpty("still"));
 }
 
 /// <summary>A spawn, checkpoint or finish piece, from a block or an item.</summary>

@@ -345,7 +345,8 @@ On Linux, `host.docker.internal` may require host-gateway mapping:
   `Documents/Trackmania/Maps/MCP/dummy.Map.Gbx`. The map's internal name stays `Unnamed`.
 - `index_map_corpus(path, outputPath?, baseMapsPath?)` - parse every map under `path`, one
   subfolder per edition, and write a per-map JSON index beside the folder. Returns a
-  per-edition summary. See "Map Corpus" below.
+  per-edition summary, including the moving items placed and how each mover model moves. See
+  "Map Corpus" below.
 - `read_ghost_flights(path, mapPath?, minAirtimeMs?)` - read a `.Ghost.Gbx` or `.Replay.Gbx` and
   list every flight of the player's car, free or not, and how it ended. With the map, each landing
   names the nearest block or item. Ghosts hold player data: keep them out of git.

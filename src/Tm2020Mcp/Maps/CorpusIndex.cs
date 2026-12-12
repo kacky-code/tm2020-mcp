@@ -58,6 +58,7 @@ public sealed record CorpusIndex(IReadOnlyList<EditionSummary> Editions, IReadOn
             report.AppendLine($"{(e.Edition.Length == 0 ? "(root)" : e.Edition)}: {e.Maps} map(s)");
             report.AppendLine($"  median grid blocks {Show(e.MedianGridBlocks)}, canvas blocks {Show(e.MedianCanvasBlocks)}, free blocks {Show(e.MedianFreeBlocks)}, items {Show(e.MedianItems)}; custom items {e.CustomItems}");
             report.AppendLine($"  spawn on an item in {e.SpawnOnItem}, checkpoints in {e.MapsWithCheckpoints}");
+            report.AppendLine($"  movers: {e.Movers} placed in {e.MapsWithMovers} map(s)");
             report.AppendLine($"  median spawn to finish {Show(e.MedianSpawnToFinish)} units, height drop {Show(e.MedianHeightDrop)}, map height {Show(e.MedianHeight)}, author time {Show(e.MedianAuthorTimeMs / 1000f)} s");
             report.AppendLine($"  blocks: {string.Join(", ", e.TopBlocks.Take(topShown).Select(u => $"{u.Name} {u.Count} ({u.MapsUsing} maps)"))}");
             report.AppendLine($"  items: {string.Join(", ", e.TopItems.Take(topShown).Select(u => $"{u.Name} {u.Count} ({u.MapsUsing} maps)"))}");
@@ -107,12 +108,16 @@ public sealed record MapSummary(
     bool SpawnOnItem,
     MapStructure Structure,
     IReadOnlyDictionary<string, int> BlockCounts,
-    IReadOnlyDictionary<string, int> ItemCounts)
+    IReadOnlyDictionary<string, int> ItemCounts,
+    int Movers,
+    int StillKinematic,
+    IReadOnlyList<MoverModel> MoverModels)
 {
     public static MapSummary Of(CorpusMap entry, IReadOnlySet<string> canvas)
     {
         var map = entry.Map;
         var route = map.Blocks.Where(b => !canvas.Contains(b.Name)).ToArray();
+        var movers = map.Items.Where(i => i.Motion is { Moves: true }).ToArray();
         return new MapSummary(
             entry.Edition,
             map.FileName,
@@ -129,9 +134,23 @@ public sealed record MapSummary(
             map.Items.Any(i => i.Waypoint is { } tag && MapWaypoint.IsSpawnTag(tag)),
             MapStructure.Of(map),
             route.GroupBy(b => b.Name).ToDictionary(g => g.Key, g => g.Count()),
-            map.Items.Where(i => !i.IsCustom).GroupBy(i => i.Name).ToDictionary(g => g.Key, g => g.Count()));
+            map.Items.Where(i => !i.IsCustom).GroupBy(i => i.Name).ToDictionary(g => g.Key, g => g.Count()),
+            movers.Length,
+            map.Items.Count(i => i.Motion is { Moves: false }),
+            movers
+                .GroupBy(i => i.Name)
+                .Select(g => new MoverModel(
+                    g.Key,
+                    g.Count(),
+                    g.First().Motion!,
+                    g.GroupBy(i => i.Phase).ToDictionary(p => p.Key, p => p.Count())))
+                .OrderByDescending(m => m.Placed)
+                .ToArray());
     }
 }
+
+/// <summary>One moving item model on a map: how often it is placed, how it moves, and its start phases.</summary>
+public sealed record MoverModel(string Name, int Placed, ItemMotion Motion, IReadOnlyDictionary<string, int> Phases);
 
 /// <summary>How often a block or item is used: in total, and by how many maps.</summary>
 public sealed record UsageCount(string Name, int Count, int MapsUsing);
@@ -151,7 +170,9 @@ public sealed record EditionSummary(
     float? MedianHeight,
     float? MedianAuthorTimeMs,
     IReadOnlyList<UsageCount> TopBlocks,
-    IReadOnlyList<UsageCount> TopItems)
+    IReadOnlyList<UsageCount> TopItems,
+    int MapsWithMovers,
+    int Movers)
 {
     public static EditionSummary Of(string edition, IReadOnlyList<MapSummary> maps) => new(
         edition,
@@ -168,7 +189,9 @@ public sealed record EditionSummary(
         CorpusIndex.Median(maps.Select(m => m.Structure.Extent.Height)),
         CorpusIndex.Median(maps.Where(m => m.AuthorTimeMs is not null).Select(m => (float)m.AuthorTimeMs!.Value)),
         Top(maps.Select(m => m.BlockCounts)),
-        Top(maps.Select(m => m.ItemCounts)));
+        Top(maps.Select(m => m.ItemCounts)),
+        maps.Count(m => m.Movers > 0),
+        maps.Sum(m => m.Movers));
 
     private static IReadOnlyList<UsageCount> Top(IEnumerable<IReadOnlyDictionary<string, int>> perMap) =>
         perMap

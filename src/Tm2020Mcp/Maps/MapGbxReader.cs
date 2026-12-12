@@ -52,13 +52,18 @@ public sealed class MapGbxReader
                 b.WaypointSpecialProperty?.Tag))
             .ToArray();
 
+        var motions = ItemMotionReader.FromEmbedded(map.EmbeddedZipData);
         var items = (map.AnchoredObjects ?? [])
             .Select(i => new MapItem(
                 i.ItemModel.Id,
                 i.ItemModel.Author,
                 new Vector3(i.AbsolutePositionInMap.X, i.AbsolutePositionInMap.Y, i.AbsolutePositionInMap.Z),
                 new Vector3(i.YawPitchRoll.X, i.YawPitchRoll.Y, i.YawPitchRoll.Z),
-                i.WaypointSpecialProperty?.Tag))
+                i.WaypointSpecialProperty?.Tag)
+            {
+                Motion = motions.GetValueOrDefault(i.ItemModel.Id),
+                Phase = i.AnimPhaseOffset.ToString(),
+            })
             .ToArray();
 
         return new MapGbxFile(

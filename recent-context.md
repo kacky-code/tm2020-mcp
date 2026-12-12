@@ -4,6 +4,14 @@ Dated entries, newest first. Significant changes, decisions, and gotchas that co
 See `AGENTS.md` → "Context upkeep" for when to write here and when to promote something
 into `.agents/rules/` instead.
 
+## Moving items in the reader and the corpus index (2026-12-12)
+
+- `MapItem.Motion` and `Phase` come from the map's embedded items (`ItemMotionReader`). The
+  kinematic constraint is an entity model inside nested prefabs.
+- `index_map_corpus` reports movers per edition, and every map lists its mover models with their
+  motion and phases. Still kinematic items (both ranges empty) count apart: KR7 #525 has 94 movers
+  and 2,827 still ones.
+
 ## Ghosts: car path and flights (2026-12-12)
 
 - `src/Tm2020Mcp/Ghosts/` reads the player's car out of ghosts and replays (`GhostReader`,

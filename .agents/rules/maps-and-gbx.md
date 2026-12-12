@@ -43,6 +43,19 @@ trigger: glob
 - KackyGG's `tools/MapAnalysis/kr-maps.csv` lists all 525 KR map files with public URLs. Rebuild
   the corpus folder from it.
 
+## Moving items
+
+- A moving item is an embedded custom item whose entity is a prefab, often nested, holding a
+  kinematic `CPlugDynaObjectModel` and an `NPlugDyna_SKinematicConstraint` as an entity **model**
+  (not as params). `ItemMotionReader` walks the prefabs and flattens the constraint into
+  `ItemMotion`: a slide along `TransAxis` from `TransMin` to `TransMax` and a spin around `RotAxis`
+  between two angles, each a list of steps (ease, reverse, duration).
+- A placed item names its model as `Folder\Name.Item.Gbx`; the embedded zip holds it at
+  `Items/Folder/Name.Item.Gbx`.
+- A constraint with both ranges empty is kinematic but still. `MapSummary` counts it apart from the
+  movers: KR7 #525 has 94 movers and 2,827 still kinematic items.
+- `AnimPhaseOffset` on the placed item shifts the start of its motion in eighths (`One8th`…).
+
 ## Generation
 
 - `RouteBuilder` chains blocks whose learned shapes fit (`block-connections.json`, learned at
