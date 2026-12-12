@@ -53,12 +53,5 @@ bridge. `write_free_blocks` writes free blocks into a map file directly.
 
 ## Validation Contract
 
-Every behaviour change starts with a failing test. Before pushing:
-
-```bash
-dotnet build
-dotnet test --no-build
-```
-
-For AngelScript/OpenPlanet changes, also reload the plugin in OpenPlanet when a running
-Trackmania client is available.
+Every behaviour change starts with a failing test. The commands and the live bridge check are in
+`.agents/rules/testing.md`.

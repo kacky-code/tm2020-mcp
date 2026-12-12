@@ -42,3 +42,8 @@ refs/*
 # Corpus indexes written by index_map_corpus. They list other mappers' maps.
 corpus-index.json
 *.corpus-index.json
+
+# Agent tooling state: the local ProjectAtlas index, Claude Code worktrees and personal settings.
+.projectatlas/
+.claude/worktrees/
+.claude/settings.local.json

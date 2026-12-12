@@ -1,0 +1,39 @@
+# Recent context for tm2020-mcp
+
+Dated entries, newest first. Significant changes, decisions, and gotchas that cost time.
+See `AGENTS.md` → "Context upkeep" for when to write here and when to promote something
+into `.agents/rules/` instead.
+
+## Agent setup aligned with the sibling repos (2026-12-12)
+
+- `AGENTS.md` now follows KackyGG's layout: where context lives, rules for every task, the stack
+  table and a feature index. `CLAUDE.md` and `GEMINI.md` import it.
+- Rules live in `.agents/rules/` with `description`, `paths`, `globs` and `trigger: glob`, and
+  `.claude/rules/project` links to them. The old architecture and bridge sections of `AGENTS.md`
+  moved into `maps-and-gbx.md` and `openplanet-bridge.md`.
+- `.claude/agents/` has the same three subagents as the siblings (code-reviewer, implementer,
+  test-writer), written for .NET, xUnit and the bridge.
+
+## History rewritten to drop `Openplanet.log` (2026-12-12)
+
+- `main` was rewritten so no commit carries `Openplanet.log`. The log records local paths, the
+  Nadeo account id and hardware identifiers, and the repo is public. `*.log` is ignored now.
+- A clone from before the rewrite shows "ahead 11, behind 15" and a `git pull` merge conflicts in
+  `.gitignore` and `AGENTS.md`. Do not merge. Keep a backup branch, then
+  `git reset --hard origin/main`. Ten of the eleven old commits exist upstream with identical
+  patches; the eleventh differs only by the log.
+
+## The KR1-KR7 corpus is indexed (2026-12-12)
+
+- `index_map_corpus` reads a folder with one subfolder per edition and writes a per-map JSON
+  index and a per-edition summary. Blocks found in a base map count as canvas.
+- The 525 KR maps are measured in `docs/tm2020-map-geometry.md`. KR7 places six times the grid
+  blocks of KR1, the author time stays near 21 s, checkpoints are rare.
+- Grid y=8 is world y=0, measured over 74,675 items snapped onto grid blocks.
+- KackyGG keeps a manifest of all 525 map files with their public `cdn.kacky.gg` URLs at
+  `tools/MapAnalysis/kr-maps.csv` (KackyGG#714). Use it to rebuild the corpus folder.
+
+## ManiaLink, EmojiChat and HUD tooling removed (2026-12-12)
+
+- The repo is about maps now. ManiaLink, chat and UI-layer tooling left; `DESIGN.md` lists them
+  as non-goals.
