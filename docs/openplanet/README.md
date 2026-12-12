@@ -24,12 +24,19 @@ A start, straight and finish were placed at x=24, z=24..22 and the map was saved
   Maps folder and creates missing subfolders.
 - After `SaveMap` on a new map, `MapName` stayed `"Unnamed"`.
 
+## Measured by the bridge, 2026-12-12
+
+- `SaveMap` renames the map. Saving an open map as `MCP/bridge-check.Map.Gbx` set its
+  `MapName` to `bridge-check`. The 2026-08-28 "Unnamed" result does not hold in general.
+- `AutoSave` (`POST /save`) writes no file under `Documents/Trackmania`, though the bridge
+  reports `saved`. To read a map back, save it with `POST /map/save`.
+- The bridge needs Openplanet's signature mode set to Developer. In the default mode the log
+  shows `Plugin is not suitable for the current signature mode.` and nothing listens.
+
 ## Open
 
 - The bridge treats a non-empty `MapFileName` as "saved". On a map opened with `/map/open` that
   is true before the save finishes. The vault's pattern waits on `IsEditorReadyForRequest`.
-- UMPS sets `Map.MapName` before `SaveMap` and restores it afterwards, which suggests
-  `SaveMap` can rename a map. The bridge saw only the unnamed case.
 - The upward ground scan stops at y=40, and a grid cell always holds the terrain block, so
   `remove_map_block` without a y probably fails above ground. Kacky maps reach y=246.
 - `ArticlePtr` from a placed block to its inventory article, and `GetCollectorNod` before an
