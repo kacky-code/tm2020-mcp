@@ -11,6 +11,9 @@ into `.agents/rules/` instead.
 - `index_map_corpus` reports movers per edition, and every map lists its mover models with their
   motion and phases. Still kinematic items (both ranges empty) count apart: KR7 #525 has 94 movers
   and 2,827 still ones.
+- `write_map` builds a new map from a base map and a donor's spawn, finish pieces and item models,
+  moving items included, with only the used models embedded and a fresh UID. Round-tripped on a
+  No Stadium base; not yet reopened in the game.
 
 ## Ghosts: car path and flights (2026-12-12)
 

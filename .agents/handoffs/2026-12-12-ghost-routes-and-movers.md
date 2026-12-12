@@ -107,7 +107,10 @@ Read these before writing code:
 5. **Moving items**: **reader and index done 2026-12-12** (`ItemMotionReader`, `MapItem.Motion`
    and `Phase`, `MapSummary.MoverModels`, `EditionSummary.Movers`). Proven on koempi-moving-lab
    (69 movers, 4 models) and KR7 #525 (94 movers, 2,827 still kinematic: the handoff's 2,921 counted
-   both). Still to do: the `write_map` tool that turns the "Proven today" builder into code.
+   both). **`write_map` done 2026-12-12** (`MapComposer`): round-tripped on a No Stadium base with
+   koempi-moving-lab and KR7 #525 as donors (spawn, finish pieces, movers with motion and phases,
+   name and new UID all read back). **Not yet opened in the game**: the owner checks that once on
+   the Windows machine, along with the two open questions under "Proven today".
 
 ## Rules that bind this work
 

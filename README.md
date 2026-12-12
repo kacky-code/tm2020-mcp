@@ -26,6 +26,8 @@ here. Grid conventions measured from map files live in
   (`learn_map_motif`), and write free blocks into a map file (`write_free_blocks`).
 - Read the car path out of a ghost or replay and list its flights (`read_ghost_flights`): gap,
   drop, rise, takeoff speed, fitted gravity, and how each flight ended. Needs no running game.
+- Build a new map file outside the game (`write_map`): a base map plus a spawn, a finish and items,
+  moving items included, copied from a donor map. Needs no running game; driving it does.
 - Check whether the bridge and the map editor are active, create a new map, place and remove
   blocks, stamp motifs, autosave and save (`create_map`, `stamp_map_motif`, `remove_map_block`).
   Needs the game.
@@ -379,6 +381,11 @@ On Linux, `host.docker.internal` may require host-gateway mapping:
 - `write_free_blocks(sourcePath, outputPath, blocksJson, cells?)` - write free blocks into a
   copy of a map at explicit world positions and rotations, with no game running. This places
   geometry the editor plugin API cannot express at all.
+- `write_map(basePath, donorPath, outputPath, mapName, spawnJson?, finishJson?, itemsJson?)` -
+  build a new map from a base map (an empty canvas such as a No Stadium base) and a donor map that
+  supplies the spawn block, the finish pieces and the item models. Only the models used are
+  embedded; moving items keep their motion and take a start phase. The new map gets a fresh UID
+  and is read back from the saved file.
 
 ## Probing Engine Behaviour
 

@@ -64,3 +64,17 @@ trigger: glob
   design. Generated grid tracks are verifiable here; whether a Kacky jump lands is not. A person
   drives and validates every generated Kacky map.
 - Multi-cell blocks are not rotated correctly yet, because a map file does not record block sizes.
+
+## Writing a new map (`MapComposer`, tool `write_map`)
+
+- A new map starts from a base map (an empty canvas such as a No Stadium base) and takes the spawn
+  block, the free finish pieces and every item model from a donor map. The base and the donor are
+  never modified.
+- An item's `BlockUnitCoord` is its grid cell: x/32, y/8 + 8, z/32. The embedded zip holds the base
+  map's own entries plus `Items/<model path>` for each model used; GBX.NET rebuilds the header's
+  embedded item list on save.
+- Each placed copy is a `DeepClone()` of the donor node. GBX.NET 2.5.0 marks it experimental
+  (`GBXNET10001`, suppressed only in `Compose`); after a GBX.NET bump, rerun a write round trip.
+- Proven in the game on 2026-12-12 with KR7 #497's movers (opened in 17 frames, platforms moved).
+  The code was round-tripped against KackyGG's koempi-moving-lab and KR7 #525 fixtures, not
+  reopened in the game; do that after changing the composer.

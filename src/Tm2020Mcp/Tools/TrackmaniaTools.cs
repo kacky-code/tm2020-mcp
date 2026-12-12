@@ -686,6 +686,58 @@ public sealed class TrackmaniaTools
         return report.ToString().TrimEnd();
     }
 
+    [McpServerTool(Name = "write_map"), Description("Build a new map file with no game running: a base map (an empty canvas such as a No Stadium base) plus a spawn, a finish and items copied from a donor map, with only the item models used embedded. Moving items keep their motion. The map gets the name given and a new UID; read back from the saved file. A generated map still needs a person to drive and validate it in the editor.")]
+    public string WriteMap(
+        [Description("Absolute path to the base map. It is never modified.")] string basePath,
+        [Description("Absolute path to the donor map that supplies the spawn block, the finish pieces and the item models. It is never modified.")] string donorPath,
+        [Description("Absolute path to write the new map to.")] string outputPath,
+        [Description("The new map's name.")] string mapName,
+        [Description("Optional spawn as a grid cell: {\"x\":10,\"y\":10,\"z\":10,\"direction\":\"North\"}. Uses the donor's grid spawn block.")] string? spawnJson = null,
+        [Description("Optional finish: {\"x\":600,\"y\":8,\"z\":600}, where the minimum corner of the donor's free finish pieces goes, in world units.")] string? finishJson = null,
+        [Description("Optional items: [{\"model\":\"Folder\\\\Name.Item.Gbx\",\"x\":400,\"y\":40,\"z\":400,\"yaw\":0,\"pitch\":0,\"roll\":0,\"phase\":\"None\"}]. World units, degrees; phase None or One8th to Seven8th. The donor must place and embed each model.")] string? itemsJson = null)
+    {
+        foreach (var (label, file) in new[] { ("Base map", basePath), ("Donor map", donorPath) })
+            if (!File.Exists(file))
+                return $"{label} not found: {file}";
+
+        MapComposition composition;
+        try
+        {
+            composition = new MapComposition(
+                basePath,
+                donorPath,
+                outputPath,
+                mapName,
+                spawnJson is null ? null : JsonSerializer.Deserialize<SpawnCell>(spawnJson, FreeBlockJson),
+                finishJson is null ? null : JsonSerializer.Deserialize<Vector3>(finishJson, FreeBlockJson),
+                itemsJson is null ? [] : JsonSerializer.Deserialize<ComposedItem[]>(itemsJson, FreeBlockJson) ?? []);
+        }
+        catch (JsonException ex)
+        {
+            return $"Could not read the JSON: {ex.Message}";
+        }
+
+        ComposedMap result;
+        try
+        {
+            result = new MapComposer().Compose(composition);
+        }
+        catch (ArgumentException ex)
+        {
+            return $"Error: {ex.Message}";
+        }
+
+        var map = result.Map;
+        var summary = MapSummary.Of(new CorpusMap("", map), new HashSet<string>());
+        var report = new StringBuilder();
+        report.AppendLine($"Wrote {result.Path}: \"{map.MapName}\", uid {map.Uid}.");
+        report.AppendLine($"{map.Blocks.Count} blocks ({map.Blocks.Count(b => b.IsStart)} spawn, {map.Blocks.Count(b => b.IsFinish)} finish pieces), {map.Items.Count} items, {summary.Movers} moving.");
+        foreach (var mover in summary.MoverModels)
+            report.AppendLine($"  {mover.Placed} x {mover.Name}: {mover.Motion}");
+        report.AppendLine("Open it in the editor, drive it and validate it: nothing here can tell whether the route is finishable.");
+        return report.ToString().TrimEnd();
+    }
+
     [McpServerTool(Name = "write_free_blocks"), Description("Write free blocks into a copy of a .Map.Gbx, at explicit world positions and rotations, with no game running. This is the only way to place geometry the editor plugin API cannot express: every placement method it exposes takes a grid coordinate and a cardinal direction, while roughly half the blocks in a map like Deep Dip sit off the grid at arbitrary angles.")]
     public string WriteFreeBlocks(
         [Description("Absolute path to the .Map.Gbx to use as the base. It is never modified. Save an empty map from the editor once and reuse it.")] string sourcePath,
