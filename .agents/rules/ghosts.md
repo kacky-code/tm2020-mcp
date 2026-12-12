@@ -1,9 +1,11 @@
 ---
-description: "Ghosts and replays: picking the player's car out of record data, race-time shift, flights (takeoff, landing, gravity regime), player data that must stay local, and the hand-kept copy of KackyGG map-tool."
+description: "Ghosts and replays: picking the player's car out of record data, race-time shift, flights (takeoff, landing, gravity regime), downloading leaderboard ghosts from Nadeo, player data that must stay local, and the hand-kept copy of KackyGG map-tool."
 paths:
   - "src/Tm2020Mcp/Ghosts/**"
+  - "src/Tm2020Mcp/Nadeo/**"
   - "tests/Tm2020Mcp.Tests/Ghosts/**"
-globs: "src/Tm2020Mcp/Ghosts/**, tests/Tm2020Mcp.Tests/Ghosts/**"
+  - "tests/Tm2020Mcp.Tests/Nadeo/**"
+globs: "src/Tm2020Mcp/Ghosts/**, src/Tm2020Mcp/Nadeo/**, tests/Tm2020Mcp.Tests/Ghosts/**, tests/Tm2020Mcp.Tests/Nadeo/**"
 trigger: glob
 ---
 
@@ -51,3 +53,18 @@ the flights in it. The goal is a measured jump envelope, the substitute for a ca
 
 GBX.NET.LZO loads the native `liblzo2`. On macOS install it (`brew install lzo`) and put
 `liblzo2.dylib` next to the binary; the runtime does not search `DYLD_LIBRARY_PATH` for it.
+
+## Downloading leaderboard ghosts (`src/Tm2020Mcp/Nadeo/`)
+
+- `fetch_map_ghosts` takes the top N from the live leaderboard (`onlyWorld=true`, or Nadeo returns
+  5), the record URLs from core `/v2/mapRecords/by-account/`, and downloads each ghost. The ghost
+  URLs sit on a third host, `core.trackmania.nadeo.live`.
+- At most one request per second per host, one retry of a 429 after `Retry-After`. Faster traffic
+  gets the account banned. Read the vault `nadeo-api/` docs before changing a call.
+- The service account comes from `Nadeo__ServiceAccountLogin` and `Nadeo__ServiceAccountPassword`,
+  the names KackyGG uses. Locally they live in `~/.config/tm2020-mcp/nadeo.env` (mode 600). Never
+  print or log them. The `User-Agent` is `tm2020-mcp / kacky.gg`.
+- A record behind a secret threshold reports time 4294967295 and its URL answers 403; it is
+  skipped and counted.
+- The cache is one folder per map UID with `001.Ghost.Gbx`… and `records.json` (written last, so a
+  folder without it is redone). It holds account ids: local only.

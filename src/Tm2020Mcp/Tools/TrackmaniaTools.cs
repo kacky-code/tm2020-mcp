@@ -6,6 +6,7 @@ using ModelContextProtocol.Server;
 using Tm2020Mcp.EditorBridge;
 using Tm2020Mcp.Ghosts;
 using Tm2020Mcp.Maps;
+using Tm2020Mcp.Nadeo;
 
 namespace Tm2020Mcp.Tools;
 
@@ -262,6 +263,53 @@ public sealed class TrackmaniaTools
         }
 
         return report.ToString();
+    }
+
+    /// <summary>Nadeo asks every client to name the project and a contact.</summary>
+    private const string NadeoUserAgent = "tm2020-mcp / kacky.gg";
+
+    [McpServerTool(Name = "fetch_map_ghosts"), Description("Download the official top-N ghosts of maps from Nadeo into a local cache, one folder per map UID, for read_ghost_flights. Resumes: complete maps are skipped, so call it again until no maps are left. Sends at most one request per second per Nadeo host. Needs the Nadeo service account in the environment (Nadeo__ServiceAccountLogin, Nadeo__ServiceAccountPassword). The cache holds player data: keep it out of git.")]
+    public async Task<string> FetchMapGhosts(
+        [Description("Folder for the cache. Keep it outside the repository.")] string cacheDir,
+        [Description("Map UIDs, comma-separated. Either this or mapsCsv.")] string? mapUids = null,
+        [Description("A CSV with a mapUid column, such as KackyGG's tools/MapAnalysis/kr-maps.csv. Either this or mapUids.")] string? mapsCsv = null,
+        [Description("Ghosts per map, from first place down. Nadeo returns at most 100.")] int top = 20,
+        [Description("Maps to handle in this call. One map with top 20 takes about 25 seconds.")] int maxMaps = 10,
+        CancellationToken ct = default)
+    {
+        if (NadeoCredentials.FromEnvironment() is not { } credentials)
+            return $"Set {NadeoCredentials.LoginVariable} and {NadeoCredentials.PasswordVariable} in the environment first.";
+        if (top is < 1 or > 100)
+            return "top must be between 1 and 100.";
+
+        IReadOnlyList<string> uids;
+        if (mapUids is not null)
+        {
+            uids = mapUids.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        }
+        else if (mapsCsv is not null && File.Exists(mapsCsv))
+        {
+            var lines = await File.ReadAllLinesAsync(mapsCsv, ct);
+            var column = Array.IndexOf(lines[0].Split(','), "mapUid");
+            if (column < 0)
+                return $"{mapsCsv} has no mapUid column.";
+            uids = lines.Skip(1).Where(l => l.Length > 0).Select(l => l.Split(',')[column]).ToArray();
+        }
+        else
+        {
+            return "Give mapUids or an existing mapsCsv.";
+        }
+
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+        var report = await new LeaderboardGhosts(new NadeoClient(http, credentials, NadeoUserAgent))
+            .FetchAsync(uids, cacheDir, top, maxMaps, ct);
+
+        var text = new StringBuilder();
+        text.AppendLine($"{report.MapsFetched} maps fetched, {report.MapsAlreadyCached} already cached, {report.MapsLeft} left.");
+        text.AppendLine($"{report.GhostsDownloaded} ghosts downloaded, {report.GhostsSecret} behind a secret threshold.");
+        foreach (var failure in report.Failures)
+            text.AppendLine($"Failed: {failure}");
+        return text.ToString();
     }
 
     [McpServerTool(Name = "inspect_map_gbx"), Description("Read a .Map.Gbx from disk and list its blocks with coordinates and directions. Needs no running game. Free blocks carry an absolute rotation instead of a grid direction and are marked as such.")]

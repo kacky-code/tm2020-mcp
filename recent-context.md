@@ -15,6 +15,9 @@ into `.agents/rules/` instead.
 - Gravity is not one number: free CarSport flights fit 37 to 40 m/s², water 2 to 7 m/s². Small
   sample so far; the Nadeo ghosts will settle it.
 - macOS needs the native `liblzo2.dylib` next to the binary (`brew install lzo`).
+- `fetch_map_ghosts` downloads Nadeo leaderboard ghosts into a resumable cache, at most one request
+  per second per host. Not run yet: it waits for the service account in
+  `~/.config/tm2020-mcp/nadeo.env`.
 
 ## Agent setup aligned with the sibling repos (2026-12-12)
 

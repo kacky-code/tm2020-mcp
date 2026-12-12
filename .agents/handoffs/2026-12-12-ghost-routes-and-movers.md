@@ -96,16 +96,10 @@ Read these before writing code:
    matched with `MapGbxFile.NearestTo`). Finding: "no ground contact" is not free flight. Free also
    needs no top contact, no boost, no slow motion; fitted gravity separates open air (37 to 40 m/s²)
    from water (2 to 7 m/s²).
-3. **`fetch_map_ghosts`** (Nadeo), per map:
-   1. live (`NadeoLiveServices`) `/api/token/leaderboard/group/Personal_Best/map/{mapUid}/top?length=N`
-      for the top N account ids (vault `nadeo-api/raw/live__leaderboards__top.md`)
-   2. core (`NadeoServices`) map id for the UID (`core__maps__info-multiple-uid.md`; batch the
-      UIDs, one call covers many maps)
-   3. core `/v2/mapRecords/by-account/?accountIdList=...&mapId=...`
-      (`core__records__map-records-v2-account.md`) for each record's ghost `url`
-   4. download the ghost
-   Cache everything outside the repo and resume from the cache. About 8 requests per map at
-   top 5, so about 70 minutes for 525 maps.
+3. **`fetch_map_ghosts`** (Nadeo): **code done 2026-12-12** (`NadeoClient`, `LeaderboardGhosts`),
+   tested against a scripted Nadeo. The owner chose top 20 and `User-Agent` "tm2020-mcp / kacky.gg".
+   **Not run yet**: the credentials go into `~/.config/tm2020-mcp/nadeo.env`. Top 20 means about
+   22 requests per map, about 3 hours for 525 maps; call the tool repeatedly, it resumes.
 4. **Jump envelope** across all ghosts: distributions of gap, drop and takeoff speed for landed
    jumps, per edition. Write the aggregate to `docs/tm2020-map-geometry.md`.
 5. **Moving items** into `MapGbxReader` and `CorpusIndex` (per model motion, per map placed count

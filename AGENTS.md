@@ -65,6 +65,7 @@ it in every session.
 |MCP server|`src/Tm2020Mcp/`|.NET 10, `ModelContextProtocol`, GBX.NET 2.5.0 (the version KackyGG pins)|
 |Map reading, analysis, generation|`src/Tm2020Mcp/Maps/`|GBX.NET; no game, no bridge|
 |Ghosts and flights|`src/Tm2020Mcp/Ghosts/`|GBX.NET; car path from ghost record data|
+|Nadeo leaderboard ghosts|`src/Tm2020Mcp/Nadeo/`|Service account, 1 request/s per host, resumable cache|
 |Bridge client|`src/Tm2020Mcp/EditorBridge/`|HTTP client for the Openplanet plugin|
 |MCP tools|`src/Tm2020Mcp/Tools/TrackmaniaTools.cs`|One file, every tool|
 |Openplanet plugin|`openplanet-plugin/TM2020Bridge/`|AngelScript, HTTP on `127.0.0.1:29100`|

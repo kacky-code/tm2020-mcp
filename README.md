@@ -349,6 +349,10 @@ On Linux, `host.docker.internal` may require host-gateway mapping:
 - `read_ghost_flights(path, mapPath?, minAirtimeMs?)` - read a `.Ghost.Gbx` or `.Replay.Gbx` and
   list every flight of the player's car, free or not, and how it ended. With the map, each landing
   names the nearest block or item. Ghosts hold player data: keep them out of git.
+- `fetch_map_ghosts(cacheDir, mapUids?, mapsCsv?, top?, maxMaps?)` - download the official top-N
+  ghosts of maps from Nadeo into a local cache, resuming where it stopped. Needs
+  `Nadeo__ServiceAccountLogin` and `Nadeo__ServiceAccountPassword` in the environment. The cache
+  holds player data: keep it out of git.
 - `inspect_map_gbx(path, nameFilter?, limit?)` - list the blocks of a `.Map.Gbx` with
   coordinates and directions. Free blocks are marked; they carry a rotation, not a grid
   direction.
