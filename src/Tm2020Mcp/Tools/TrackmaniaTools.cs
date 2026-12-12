@@ -164,6 +164,51 @@ public sealed class TrackmaniaTools
         }
     }
 
+    [McpServerTool(Name = "index_map_corpus"), Description("Parse every .Map.Gbx under a folder and learn what the maps are made of: per edition (the first folder under the root, such as KR1), the blocks and items used and by how many maps, spawn and finish placement, spawn-to-finish distance, height drop, map height and author time. Writes the full per-map index as JSON and returns a summary. Needs no running game.")]
+    public string IndexMapCorpus(
+        [Description("Folder holding the maps, one subfolder per edition.")] string path,
+        [Description("Where to write the JSON index. Defaults to corpus-index.json beside the folder. Keep it out of git: the maps belong to their mappers.")] string? outputPath = null,
+        [Description("Optional folder of base maps (empty canvases such as No Stadium bases). Blocks found in them count as canvas, not as route vocabulary.")] string? baseMapsPath = null)
+    {
+        var root = Path.GetFullPath(path);
+        if (!Directory.Exists(root))
+            return $"Folder not found: {root}";
+
+        if (baseMapsPath is not null && !Directory.Exists(baseMapsPath))
+            return $"Base map folder not found: {baseMapsPath}";
+
+        var canvas = baseMapsPath is null
+            ? null
+            : CorpusIndex.CanvasFrom(MapGbxReader.EnumerateMaps(baseMapsPath).Select(_mapReader.Read));
+
+        var maps = new List<CorpusMap>();
+        var failures = new List<string>();
+        foreach (var file in MapGbxReader.EnumerateMaps(root))
+        {
+            try
+            {
+                maps.Add(new CorpusMap(CorpusIndex.EditionOf(root, file), _mapReader.Read(file)));
+            }
+            catch (Exception ex)
+            {
+                failures.Add($"{Path.GetRelativePath(root, file)}: {ex.Message}");
+            }
+        }
+
+        var index = CorpusIndex.Build(maps, canvas);
+        var output = outputPath ?? Path.Combine(Path.GetDirectoryName(root.TrimEnd(Path.DirectorySeparatorChar)) ?? root, "corpus-index.json");
+        File.WriteAllText(output, JsonSerializer.Serialize(index, CorpusJson));
+
+        return $"{index.FormatSummary(failures)}\n\nIndex written to {output}";
+    }
+
+    private static readonly JsonSerializerOptions CorpusJson = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
     [McpServerTool(Name = "inspect_map_gbx"), Description("Read a .Map.Gbx from disk and list its blocks with coordinates and directions. Needs no running game. Free blocks carry an absolute rotation instead of a grid direction and are marked as such.")]
     public string InspectMapGbx(
         [Description("Absolute path to a .Map.Gbx file.")] string path,

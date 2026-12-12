@@ -5,7 +5,7 @@ using GBX.NET.LZO;
 namespace Tm2020Mcp.Maps;
 
 /// <summary>
-/// Reads blocks out of .Map.Gbx files. Needs no running game and no bridge, which is the
+/// Reads blocks and items out of .Map.Gbx files. Needs no running game and no bridge, which is the
 /// point: it answers grid questions the editor API cannot, such as whether a track's blocks
 /// actually connect.
 /// </summary>
@@ -48,7 +48,17 @@ public sealed class MapGbxReader
                 b.IsFree,
                 b.Variant,
                 b.AbsolutePositionInMap is { } p ? new Vector3(p.X, p.Y, p.Z) : null,
-                b.YawPitchRoll is { } r ? new Vector3(r.X, r.Y, r.Z) : null))
+                b.YawPitchRoll is { } r ? new Vector3(r.X, r.Y, r.Z) : null,
+                b.WaypointSpecialProperty?.Tag))
+            .ToArray();
+
+        var items = (map.AnchoredObjects ?? [])
+            .Select(i => new MapItem(
+                i.ItemModel.Id,
+                i.ItemModel.Author,
+                new Vector3(i.AbsolutePositionInMap.X, i.AbsolutePositionInMap.Y, i.AbsolutePositionInMap.Z),
+                new Vector3(i.YawPitchRoll.X, i.YawPitchRoll.Y, i.YawPitchRoll.Z),
+                i.WaypointSpecialProperty?.Tag))
             .ToArray();
 
         return new MapGbxFile(
@@ -56,7 +66,13 @@ public sealed class MapGbxReader
             map.MapName,
             map.Decoration?.Id,
             map.Size.ToString(),
-            blocks);
+            blocks)
+        {
+            Items = items,
+            Uid = map.MapUid,
+            AuthorLogin = map.AuthorLogin,
+            AuthorTimeMs = map.AuthorTime?.TotalMilliseconds is { } ms ? (int)ms : null,
+        };
     }
 
     /// <summary>

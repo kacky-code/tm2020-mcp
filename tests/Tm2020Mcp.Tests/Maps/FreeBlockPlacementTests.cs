@@ -7,11 +7,11 @@ public sealed class FreeBlockPlacementTests
     [Fact]
     public void AtCell_ConvertsCellsToWorldUnits()
     {
-        // A cell is 32 wide and 8 tall, so ground level y=9 is 72 world units up.
+        // A cell is 32 wide and 8 tall, and grid y=8 is world y=0, so ground level y=9 is 8 up.
         var placement = FreeBlockPlacement.AtCell("PlatformIceWallStraight", 24, 9, 27);
 
         Assert.Equal(768, placement.X);
-        Assert.Equal(72, placement.Y);
+        Assert.Equal(8, placement.Y);
         Assert.Equal(864, placement.Z);
     }
 

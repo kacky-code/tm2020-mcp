@@ -7,11 +7,11 @@ public sealed class FreeBlockTests
     [Fact]
     public void GridCell_DerivesTheCellFromTheWorldPosition()
     {
-        // One cell is 32 world units across and 8 tall.
+        // One cell is 32 world units across and 8 tall, and grid y sits 8 levels above world y.
         var block = new MapBlock("PlatformIceWallStraight", -1, 0, -1, "", IsFree: true,
             Position: new Vector3(832, 64, 928));
 
-        Assert.Equal((26, 8, 29), block.GridCell);
+        Assert.Equal((26, 16, 29), block.GridCell);
     }
 
     [Fact]

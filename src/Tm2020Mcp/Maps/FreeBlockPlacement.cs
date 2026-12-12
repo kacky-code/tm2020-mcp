@@ -53,7 +53,7 @@ public sealed record FreeBlockPlacement(
         new(
             name,
             cellX * MapBlock.CellWidth,
-            cellY * MapBlock.CellHeight,
+            (cellY - MapBlock.GridYAtWorldZero) * MapBlock.CellHeight,
             cellZ * MapBlock.CellWidth,
             yawDegrees,
             pitchDegrees,
