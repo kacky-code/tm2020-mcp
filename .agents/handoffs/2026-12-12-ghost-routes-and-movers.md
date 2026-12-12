@@ -89,12 +89,13 @@ Read these before writing code:
 
 ## Next steps, in order
 
-1. **Ghost path reader** in `src/Tm2020Mcp/Ghosts/`, test first. Flatten samples to
-   `(timeMs, position, speed)` like `MapBlock` flattens blocks, so tests need no ghost file.
-   Prove it on a local ghost (KackyGG `tests/fixtures/gbx/` has KR replays) without committing it.
-2. **Airborne segments**: from the path, find takeoff, apex and landing (vertical motion with no
-   support), the gap and drop, and the takeoff speed. Match the landing point to the nearest
-   block or item from `MapGbxReader`. Break segments at respawns.
+1. ~~**Ghost path reader**~~ **Done 2026-12-12** (`GhostReader`, `GhostPath`). Matches map-tool
+   sample for sample on all 15 KackyGG ghost fixtures. No cross-repo check: no CI has both repos;
+   the copy is named in `.agents/rules/ghosts.md`.
+2. ~~**Airborne segments**~~ **Done 2026-12-12** (`Flights`, tool `read_ghost_flights`, landing
+   matched with `MapGbxFile.NearestTo`). Finding: "no ground contact" is not free flight. Free also
+   needs no top contact, no boost, no slow motion; fitted gravity separates open air (37 to 40 m/s²)
+   from water (2 to 7 m/s²).
 3. **`fetch_map_ghosts`** (Nadeo), per map:
    1. live (`NadeoLiveServices`) `/api/token/leaderboard/group/Personal_Best/map/{mapUid}/top?length=N`
       for the top N account ids (vault `nadeo-api/raw/live__leaderboards__top.md`)

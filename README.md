@@ -24,6 +24,8 @@ here. Grid conventions measured from map files live in
 - Read one map's blocks (`inspect_map_gbx`), derive block directions and shapes from a corpus
   (`analyze_map_block_directions`, `learn_map_block_connections`), learn multi-block motifs
   (`learn_map_motif`), and write free blocks into a map file (`write_free_blocks`).
+- Read the car path out of a ghost or replay and list its flights (`read_ghost_flights`): gap,
+  drop, rise, takeoff speed, fitted gravity, and how each flight ended. Needs no running game.
 - Check whether the bridge and the map editor are active, create a new map, place and remove
   blocks, stamp motifs, autosave and save (`create_map`, `stamp_map_motif`, `remove_map_block`).
   Needs the game.
@@ -344,6 +346,9 @@ On Linux, `host.docker.internal` may require host-gateway mapping:
 - `index_map_corpus(path, outputPath?, baseMapsPath?)` - parse every map under `path`, one
   subfolder per edition, and write a per-map JSON index beside the folder. Returns a
   per-edition summary. See "Map Corpus" below.
+- `read_ghost_flights(path, mapPath?, minAirtimeMs?)` - read a `.Ghost.Gbx` or `.Replay.Gbx` and
+  list every flight of the player's car, free or not, and how it ended. With the map, each landing
+  names the nearest block or item. Ghosts hold player data: keep them out of git.
 - `inspect_map_gbx(path, nameFilter?, limit?)` - list the blocks of a `.Map.Gbx` with
   coordinates and directions. Free blocks are marked; they carry a rotation, not a grid
   direction.

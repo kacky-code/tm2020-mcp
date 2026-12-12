@@ -118,4 +118,34 @@ public sealed record MapGbxFile(
     public int FreeBlockCount => Blocks.Count(b => b.IsFree);
 
     public int TiltedBlockCount => Blocks.Count(b => b.IsTilted);
+
+    /// <summary>
+    /// The block or item nearest to a world point, or null on an empty map. A grid block counts from
+    /// the centre of its cell at its base; a free block and an item from their own position. This
+    /// names what a car most likely touched, not the exact surface: blocks larger than a cell are
+    /// measured from their first cell.
+    /// </summary>
+    public MapObject? NearestTo(Vector3 point)
+    {
+        var blocks = Blocks.Select(b => new MapObject(
+            b.Name,
+            IsItem: false,
+            b.IsFree ? b.WorldPosition : b.WorldPosition with
+            {
+                X = b.WorldPosition.X + MapBlock.CellWidth / 2,
+                Z = b.WorldPosition.Z + MapBlock.CellWidth / 2,
+            },
+            0f));
+        var items = Items.Select(i => new MapObject(i.Name, IsItem: true, i.Position, 0f));
+
+        return blocks.Concat(items)
+            .Select(o => o with { DistanceM = Distance(o.Position, point) })
+            .MinBy(o => o.DistanceM);
+    }
+
+    private static float Distance(Vector3 a, Vector3 b) =>
+        MathF.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y) + (a.Z - b.Z) * (a.Z - b.Z));
 }
+
+/// <summary>A block or item, its reference position, and how far a queried point is from it.</summary>
+public sealed record MapObject(string Name, bool IsItem, Vector3 Position, float DistanceM);

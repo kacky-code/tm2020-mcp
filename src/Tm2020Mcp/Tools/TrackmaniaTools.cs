@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using ModelContextProtocol.Server;
 using Tm2020Mcp.EditorBridge;
+using Tm2020Mcp.Ghosts;
 using Tm2020Mcp.Maps;
 
 namespace Tm2020Mcp.Tools;
@@ -19,6 +20,7 @@ public sealed class TrackmaniaTools
     private readonly MotifLearner _motifs = new();
     private readonly MotifStamper _motifStamper = new();
     private readonly MapGbxWriter _mapWriter = new();
+    private readonly GhostReader _ghostReader = new();
 
     public TrackmaniaTools(OpenPlanetClient client)
     {
@@ -208,6 +210,59 @@ public sealed class TrackmaniaTools
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
+
+    [McpServerTool(Name = "read_ghost_flights"), Description("Read a .Ghost.Gbx or .Replay.Gbx and list every flight of the player's car: takeoff, airtime, horizontal gap, drop, rise, takeoff speed, the gravity fitted to the flight, how it ended (landed, respawned, teleported, run ended) and whether it was free (no top contact, no boost, no slow motion). With the map, each landing names the nearest block or item. Needs no running game. Ghosts hold player data: keep them and this output out of git.")]
+    public string ReadGhostFlights(
+        [Description("Absolute path to a .Ghost.Gbx or .Replay.Gbx file.")] string path,
+        [Description("Optional absolute path to the map the ghost was driven on, to name what each landing hit.")] string? mapPath = null,
+        [Description("Hide flights shorter than this, in milliseconds. Bumps over a kerb last 50 to 100 ms.")] int minAirtimeMs = 150)
+    {
+        if (!File.Exists(path))
+            return $"File not found: {path}";
+        if (mapPath is not null && !File.Exists(mapPath))
+            return $"Map not found: {mapPath}";
+
+        IReadOnlyList<GhostPath> ghosts;
+        MapGbxFile? map = null;
+        try
+        {
+            ghosts = _ghostReader.Read(path);
+            if (mapPath is not null)
+                map = _mapReader.Read(mapPath);
+        }
+        catch (Exception ex)
+        {
+            return $"Could not parse: {ex.GetType().Name} {ex.Message}";
+        }
+
+        var report = new StringBuilder();
+        for (var g = 0; g < ghosts.Count; g++)
+        {
+            var ghost = ghosts[g];
+            report.AppendLine($"{Path.GetFileName(path)} ghost {g}: map {ghost.MapUid}, race {ghost.RaceTimeMs?.ToString() ?? "unfinished"} ms, {ghost.Samples.Count} samples, {ghost.RespawnTimesMs.Count} respawns");
+            if (ghost.Unreadable is not null)
+            {
+                report.AppendLine($"  Unreadable: {ghost.Unreadable}");
+                continue;
+            }
+            if (map is not null && map.Uid is not null && ghost.MapUid != map.Uid)
+                report.AppendLine($"  The ghost was driven on {ghost.MapUid}, not on the map given ({map.Uid}); landings are not matched.");
+
+            var flights = Flights.Find(ghost);
+            var shown = flights.Where(f => f.AirtimeMs >= minAirtimeMs).ToList();
+            report.AppendLine($"  {flights.Count} flights, {flights.Count(f => f.Free && f.End == FlightEnd.Landed)} free and landed; {shown.Count} last at least {minAirtimeMs} ms:");
+            report.AppendLine("   takeoff ms  air ms   gap m  drop m  rise m   km/h   g m/s²  end         free  landed near");
+            foreach (var f in shown)
+            {
+                var near = map is not null && ghost.MapUid == map.Uid && f.End == FlightEnd.Landed && map.NearestTo(f.Landing) is { } o
+                    ? $"{o.Name} ({o.DistanceM:0.0} m{(o.IsItem ? ", item" : "")})"
+                    : "";
+                report.AppendLine($"   {f.TakeoffMs,10} {f.AirtimeMs,7} {f.Gap,7:0.0} {f.Drop,7:0.0} {f.Rise,7:0.0} {f.TakeoffSpeedKmh,6:0} {f.GravityMs2?.ToString("0.0") ?? "-",8}  {f.End,-10}  {(f.Free ? "yes" : "no"),-4}  {near}");
+            }
+        }
+
+        return report.ToString();
+    }
 
     [McpServerTool(Name = "inspect_map_gbx"), Description("Read a .Map.Gbx from disk and list its blocks with coordinates and directions. Needs no running game. Free blocks carry an absolute rotation instead of a grid direction and are marked as such.")]
     public string InspectMapGbx(

@@ -64,6 +64,7 @@ it in every session.
 |---|---|---|
 |MCP server|`src/Tm2020Mcp/`|.NET 10, `ModelContextProtocol`, GBX.NET 2.5.0 (the version KackyGG pins)|
 |Map reading, analysis, generation|`src/Tm2020Mcp/Maps/`|GBX.NET; no game, no bridge|
+|Ghosts and flights|`src/Tm2020Mcp/Ghosts/`|GBX.NET; car path from ghost record data|
 |Bridge client|`src/Tm2020Mcp/EditorBridge/`|HTTP client for the Openplanet plugin|
 |MCP tools|`src/Tm2020Mcp/Tools/TrackmaniaTools.cs`|One file, every tool|
 |Openplanet plugin|`openplanet-plugin/TM2020Bridge/`|AngelScript, HTTP on `127.0.0.1:29100`|
@@ -81,6 +82,7 @@ it in every session.
 Each file in `.agents/rules/` covers one feature or folder. Its `paths` say which files it governs.
 
 - `maps-and-gbx.md`: reading and writing maps, the grid conventions, corpus indexes, generation.
+- `ghosts.md`: the player's car in record data, flights and gravity regimes, local-only player data.
 - `openplanet-bridge.md`: the plugin, its endpoints, the .NET client and the MCP tools on top.
 - `testing.md`: TDD, xUnit, tests without map files, the live bridge check.
 - `code-navigation.md`: ProjectAtlas, then LSP, then grep.

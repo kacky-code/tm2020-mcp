@@ -186,6 +186,22 @@ So the honest split:
 - Hand-built Kacky maps: not verifiable here. Reading their blocks, vocabulary and
   statistics works fine; judging whether a jump lands does not.
 
+### Flights measured from ghosts
+
+Ghosts record the car every 50 ms with its ground contact, so where a car flies is read, not
+guessed (`read_ghost_flights`). Fitting a parabola to the heights of each flight gives the gravity
+it followed. On the 15 KackyGG ghost fixtures, 2026-12-12:
+
+| Flight | Fitted gravity | Sample |
+| --- | --- | --- |
+| Free, CarSport, open air | 37 to 40 m/s² | 5 flights, one KR7 ghost |
+| Free, in water | 2 to 7 m/s² | 4 flights, one KR3 ghost |
+| Ceiling or wall contact without ground contact | no fit | common in KR7 |
+| Reactor boost | negative | one KR1 ghost |
+
+This is a first look, not the envelope: the samples are small. The jump envelope across the
+Nadeo leaderboard ghosts of all 525 maps replaces this table.
+
 ## Learned connection model
 
 `BlockConnectionModel` counts, per (block name, direction), which neighbouring cells hold

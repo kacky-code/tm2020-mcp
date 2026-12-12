@@ -4,6 +4,18 @@ Dated entries, newest first. Significant changes, decisions, and gotchas that co
 See `AGENTS.md` → "Context upkeep" for when to write here and when to promote something
 into `.agents/rules/` instead.
 
+## Ghosts: car path and flights (2026-12-12)
+
+- `src/Tm2020Mcp/Ghosts/` reads the player's car out of ghosts and replays (`GhostReader`,
+  `GhostPath`) and finds its flights (`Flights`). New tool: `read_ghost_flights`.
+- The car-picking rules are a hand-kept copy of KackyGG map-tool. They matched map-tool sample for
+  sample on all 15 KackyGG ghost fixtures. Change both together (`.agents/rules/ghosts.md`).
+- `IsGroundContact` alone does not mean free flight. Kacky maps hold long stretches of ceiling and
+  wall contact. A free flight also has no top contact, no boost and no slow motion.
+- Gravity is not one number: free CarSport flights fit 37 to 40 m/s², water 2 to 7 m/s². Small
+  sample so far; the Nadeo ghosts will settle it.
+- macOS needs the native `liblzo2.dylib` next to the binary (`brew install lzo`).
+
 ## Agent setup aligned with the sibling repos (2026-12-12)
 
 - `AGENTS.md` now follows KackyGG's layout: where context lives, rules for every task, the stack
