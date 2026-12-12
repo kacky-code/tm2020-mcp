@@ -44,10 +44,16 @@ the flights in it. The goal is a measured jump envelope, the substitute for a ca
   than 50 km/h faster than its speed (map-tool's anticheat threshold). Neither counts as a landing.
 - A flight is **free** only with no top contact, no reactor boost and no slow motion. Kacky maps
   are full of ceiling and wall contact without ground contact; those flights follow no gravity.
-- The fitted gravity names the regime. Free CarSport flights in open air fit 37 to 40 m/s²; flights
-  in water fit 2 to 7 m/s² (KR fixtures, `docs/tm2020-map-geometry.md`). Never pool the regimes.
+- The fitted gravity names the regime. Free flight in open air fits about 25 m/s² (490 human ghosts,
+  48 maps); a rarer regime fits 37 to 40 m/s²; water fits 2 to 7 m/s²
+  (`docs/tm2020-map-geometry.md`). Never pool the regimes.
 - `Velocity` is in world coordinates (it matches the change in position).
 - Samples come every 50 ms. A flight under 150 ms is a bump, not a jump.
+- The jump envelope (`JumpEnvelope`) counts only free, landed flights of at least 300 ms with
+  open-air gravity (22 to 28 m/s²). Restrict it to Kacky maps with a manifest; other maps in a
+  corpus (speedrun, stunt) jump kilometres and swamp it.
+- TAS runs are not human. Exclude them before any envelope: in the tmanitcheat corpus by the file
+  prefix `tas` and the folders `tas-replays-kacky`, `tas-spanoff-tkg` and `kacky tases replays`.
 
 ## Running it on a Mac
 

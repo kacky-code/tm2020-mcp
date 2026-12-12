@@ -12,12 +12,16 @@ into `.agents/rules/` instead.
   sample on all 15 KackyGG ghost fixtures. Change both together (`.agents/rules/ghosts.md`).
 - `IsGroundContact` alone does not mean free flight. Kacky maps hold long stretches of ceiling and
   wall contact. A free flight also has no top contact, no boost and no slow motion.
-- Gravity is not one number: free CarSport flights fit 37 to 40 m/s², water 2 to 7 m/s². Small
-  sample so far; the Nadeo ghosts will settle it.
+- Gravity is not one number: free flight in open air fits about 25 m/s² (490 human ghosts on 48
+  maps), water 2 to 7 m/s², and a rarer regime 37 to 40 m/s². A first read of one KR7 fixture
+  wrongly called 37 to 40 the normal value.
 - macOS needs the native `liblzo2.dylib` next to the binary (`brew install lzo`).
 - `fetch_map_ghosts` downloads Nadeo leaderboard ghosts into a resumable cache, at most one request
   per second per host. Not run yet: it waits for the service account in
   `~/.config/tm2020-mcp/nadeo.env`.
+- `index_ghost_flights` builds the jump envelope. First cut on 22 KR maps: median jump 91 m at
+  327 km/h takeoff. Only free, landed, open-air flights of at least 300 ms count, and with a
+  manifest only its maps: the non-Kacky maps in the corpus (speedrun and stunt maps) reach 2.8 km.
 
 ## Agent setup aligned with the sibling repos (2026-12-12)
 

@@ -190,17 +190,57 @@ So the honest split:
 
 Ghosts record the car every 50 ms with its ground contact, so where a car flies is read, not
 guessed (`read_ghost_flights`). Fitting a parabola to the heights of each flight gives the gravity
-it followed. On the 15 KackyGG ghost fixtures, 2026-12-12:
+it followed. Over 490 human ghosts on 48 maps (the tmanitcheat corpus without its TAS runs: official
+top 10s on Kacky maps and Kacky dev-server PBs), 2026-12-12, free and landed flights of at least
+300 ms:
 
 | Flight | Fitted gravity | Sample |
 | --- | --- | --- |
-| Free, CarSport, open air | 37 to 40 m/s² | 5 flights, one KR7 ghost |
-| Free, in water | 2 to 7 m/s² | 4 flights, one KR3 ghost |
+| Free, open air (the normal regime) | 24.5 to 25.3 m/s² (median about 24.8, about 2.5 g) | most flights on nearly every map |
+| Free, a second regime | 37 to 40 m/s² | two maps, one of them KR7 #460; probably another car, not confirmed |
+| Free, in water | 2 to 7 m/s² | a few maps |
 | Ceiling or wall contact without ground contact | no fit | common in KR7 |
-| Reactor boost | negative | one KR1 ghost |
+| Reactor boost | negative | |
 
-This is a first look, not the envelope: the samples are small. The jump envelope across the
-Nadeo leaderboard ghosts of all 525 maps replaces this table.
+A first reading of the KackyGG fixtures called 37 to 40 m/s² the normal regime. It is not: that
+came from one KR7 ghost. The corpus settles it at about 25 m/s².
+
+### Jump envelope, first cut
+
+`index_ghost_flights` turns ghosts into the envelope: what humans land. A jump counts when the
+flight was free, landed, lasted at least 300 ms and fit open-air gravity (22 to 28 m/s²). First cut,
+2026-12-12: the 188 human ghosts in the tmanitcheat corpus that sit on KR maps, 22 maps (KR1 36
+jumps, KR3 5, KR4 23, KR5 126, KR6 205; none from KR2 or KR7). 395 jumps of 1,204 flights.
+
+| | p10 | p50 | p90 |
+| --- | --- | --- | --- |
+| Gap (m, horizontal) | 24 | 91 | 428 |
+| Drop (m) | -23 | 2 | 20 |
+| Rise above takeoff (m) | 0 | 1 | 46 |
+| Airtime (ms) | 400 | 1,000 | 3,450 |
+| Takeoff speed (km/h) | 97 | 327 | 816 |
+
+Reach by takeoff speed, only speed bands with at least 20 jumps:
+
+| Takeoff km/h | Jumps | Gap p50 (m) | Gap p90 (m) | Drop p90 (m) |
+| --- | --- | --- | --- | --- |
+| 0 to 50 | 27 | 11 | 209 | 25 |
+| 100 to 150 | 20 | 25 | 35 | 2 |
+| 150 to 200 | 25 | 35 | 189 | 12 |
+| 200 to 250 | 51 | 62 | 91 | 20 |
+| 250 to 300 | 28 | 98 | 183 | 30 |
+| 300 to 350 | 58 | 86 | 191 | 20 |
+| 450 to 500 | 25 | 307 | 444 | 16 |
+| 500 to 550 | 39 | 157 | 310 | 16 |
+| 600 to 650 | 38 | 134 | 142 | 8 |
+
+Read it with care:
+
+- Kacky routes jump far. The median jump flies 91 m, and launches above 800 km/h reach 1.2 to
+  1.4 km. The maxima are real parabolas, but use the medians and 90th percentiles.
+- A few takeoffs report above 1,000 km/h (three at about 2,800 km/h). That is above the usual top
+  speed and not explained yet.
+- Few maps, and no KR2 or KR7. The Nadeo leaderboard ghosts of all 525 maps replace this cut.
 
 ## Learned connection model
 

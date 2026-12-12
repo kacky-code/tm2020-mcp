@@ -94,14 +94,16 @@ Read these before writing code:
    the copy is named in `.agents/rules/ghosts.md`.
 2. ~~**Airborne segments**~~ **Done 2026-12-12** (`Flights`, tool `read_ghost_flights`, landing
    matched with `MapGbxFile.NearestTo`). Finding: "no ground contact" is not free flight. Free also
-   needs no top contact, no boost, no slow motion; fitted gravity separates open air (37 to 40 m/s²)
-   from water (2 to 7 m/s²).
+   needs no top contact, no boost, no slow motion; fitted gravity separates open air (about
+   25 m/s², 490 human ghosts) from water (2 to 7 m/s²) and a rarer 37 to 40 m/s² regime.
 3. **`fetch_map_ghosts`** (Nadeo): **code done 2026-12-12** (`NadeoClient`, `LeaderboardGhosts`),
    tested against a scripted Nadeo. The owner chose top 20 and `User-Agent` "tm2020-mcp / kacky.gg".
    **Not run yet**: the credentials go into `~/.config/tm2020-mcp/nadeo.env`. Top 20 means about
    22 requests per map, about 3 hours for 525 maps; call the tool repeatedly, it resumes.
-4. **Jump envelope** across all ghosts: distributions of gap, drop and takeoff speed for landed
-   jumps, per edition. Write the aggregate to `docs/tm2020-map-geometry.md`.
+4. **Jump envelope**: **first cut done 2026-12-12** (`JumpEnvelope`, tool `index_ghost_flights`,
+   table in `docs/tm2020-map-geometry.md`). It comes from the 188 human ghosts of the tmanitcheat
+   corpus on 22 KR maps. Rerun it on the Nadeo cache once step 3 has run, with `mapsCsv` set to
+   KackyGG's `kr-maps.csv`, and replace the table.
 5. **Moving items** into `MapGbxReader` and `CorpusIndex` (per model motion, per map placed count
    and phase), then a `write_map` tool that turns the "Proven today" builder into code.
 

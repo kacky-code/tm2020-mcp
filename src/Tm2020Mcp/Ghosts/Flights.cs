@@ -28,8 +28,8 @@ public enum FlightEnd
 /// </param>
 /// <param name="GravityMs2">
 /// The downward acceleration fitted to the flight's heights, or null with fewer than four air
-/// samples. It tells the regime apart: about 40 m/s² for CarSport in open air, a few m/s² in water
-/// (measured on KR fixtures, 2026-12-12).
+/// samples. It tells the regime apart: about 25 m/s² for free flight in open air, a few m/s² in water,
+/// and a rarer 37 to 40 m/s² (measured on 490 human ghosts, 48 maps, 2026-12-12).
 /// </param>
 public sealed record Flight(
     int TakeoffMs,

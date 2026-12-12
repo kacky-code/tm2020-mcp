@@ -265,6 +265,85 @@ public sealed class TrackmaniaTools
         return report.ToString();
     }
 
+    [McpServerTool(Name = "index_ghost_flights"), Description("Read every ghost and replay under a folder, find the flights, and build the jump envelope: what humans land (free, landed, open-air flights of at least minAirtimeMs). Reports gap, drop, rise, airtime and takeoff speed, the reach per takeoff speed, and jumps per edition. With mapsCsv, only maps in it count. Writes every flight as JSON (map UID and numbers only). Exclude TAS runs: they are not human. Needs no running game.")]
+    public string IndexGhostFlights(
+        [Description("Folder of .Ghost.Gbx / .Replay.Gbx files, searched recursively. A fetch_map_ghosts cache works as is.")] string path,
+        [Description("Optional CSV with mapUid and edition columns, such as KackyGG's tools/MapAnalysis/kr-maps.csv, to count jumps per edition.")] string? mapsCsv = null,
+        [Description("Where to write the flights JSON. Defaults to ghost-flights.json beside the folder. Keep it out of git.")] string? outputPath = null,
+        [Description("Shortest airtime that counts as a jump, in milliseconds.")] int minAirtimeMs = 300,
+        [Description("Skip files whose name starts with this, case-insensitive. TAS replays in the tmanitcheat corpus start with \"tas\".")] string? excludeFilePrefix = "tas",
+        [Description("Comma-separated folder names to skip entirely, such as folders that hold only TAS runs.")] string? excludeFolders = null)
+    {
+        var root = Path.GetFullPath(path);
+        if (!Directory.Exists(root))
+            return $"Folder not found: {root}";
+
+        var editions = new Dictionary<string, string>();
+        if (mapsCsv is not null)
+        {
+            if (!File.Exists(mapsCsv))
+                return $"Maps CSV not found: {mapsCsv}";
+            var lines = File.ReadAllLines(mapsCsv);
+            var header = lines[0].Split(',');
+            int uidColumn = Array.IndexOf(header, "mapUid"), editionColumn = Array.IndexOf(header, "edition");
+            if (uidColumn < 0 || editionColumn < 0)
+                return $"{mapsCsv} needs mapUid and edition columns.";
+            foreach (var cells in lines.Skip(1).Where(l => l.Length > 0).Select(l => l.Split(',')))
+                editions[cells[uidColumn]] = $"KR{cells[editionColumn]}";
+        }
+
+        var skipFolders = (excludeFolders ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var flights = new List<EnvelopeFlight>();
+        int ghosts = 0, unreadable = 0;
+        foreach (var file in Directory.EnumerateFiles(root, "*.Gbx", SearchOption.AllDirectories))
+        {
+            var name = Path.GetFileName(file);
+            if (name.EndsWith(".Map.Gbx", StringComparison.OrdinalIgnoreCase)
+                || (excludeFilePrefix is { Length: > 0 } && name.StartsWith(excludeFilePrefix, StringComparison.OrdinalIgnoreCase))
+                || Path.GetRelativePath(root, file).Split(Path.DirectorySeparatorChar).SkipLast(1).Any(skipFolders.Contains))
+                continue;
+
+            try
+            {
+                foreach (var ghost in _ghostReader.Read(file))
+                {
+                    ghosts++;
+                    var uid = ghost.MapUid ?? "";
+                    flights.AddRange(Flights.Find(ghost).Select(f => new EnvelopeFlight(uid, editions.GetValueOrDefault(uid), f)));
+                }
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                unreadable++;
+            }
+        }
+
+        var output = outputPath ?? Path.Combine(Path.GetDirectoryName(root) ?? root, "ghost-flights.json");
+        File.WriteAllText(output, JsonSerializer.Serialize(flights, CorpusJson));
+
+        var counted = editions.Count == 0 ? flights : flights.Where(f => f.Edition is not null).ToList();
+        var envelope = JumpEnvelope.Build(counted, minAirtimeMs);
+        var report = new StringBuilder();
+        report.AppendLine($"{ghosts} ghosts ({unreadable} files unreadable), {envelope.Flights} flights, {envelope.Jumps} jumps: free, landed, open air ({JumpEnvelope.OpenAirGravityLow}-{JumpEnvelope.OpenAirGravityHigh} m/s²), at least {minAirtimeMs} ms.");
+        if (counted.Count < flights.Count)
+            report.AppendLine($"Only maps in {Path.GetFileName(mapsCsv)} count; {flights.Count - counted.Count} flights on other maps were left out.");
+        report.AppendLine($"Jumps per edition: {string.Join(", ", envelope.JumpsByEdition.OrderBy(e => e.Key).Select(e => $"{e.Key} {e.Value}"))}");
+        report.AppendLine("                 p10     p50     p90     max");
+        void Row(string label, Distribution? d) =>
+            report.AppendLine(d is null ? $"{label,-14} -" : $"{label,-14} {d.P10,7:0.0} {d.P50,7:0.0} {d.P90,7:0.0} {d.Max,7:0.0}");
+        Row("gap m", envelope.Gap);
+        Row("drop m", envelope.Drop);
+        Row("rise m", envelope.Rise);
+        Row("airtime ms", envelope.AirtimeMs);
+        Row("takeoff km/h", envelope.TakeoffKmh);
+        report.AppendLine("Reach by takeoff speed (gap and drop in m):");
+        report.AppendLine("  km/h       jumps  gap p50  gap p90  gap max  drop p50  drop p90");
+        foreach (var bin in envelope.ReachBySpeed)
+            report.AppendLine($"  {bin.FromKmh,4}-{bin.ToKmh,-4} {bin.Count,7} {bin.Gap.P50,8:0.0} {bin.Gap.P90,8:0.0} {bin.Gap.Max,8:0.0} {bin.Drop.P50,9:0.0} {bin.Drop.P90,9:0.0}");
+        report.AppendLine($"Flights written to {output}");
+        return report.ToString();
+    }
+
     /// <summary>Nadeo asks every client to name the project and a contact.</summary>
     private const string NadeoUserAgent = "tm2020-mcp / kacky.gg";
 
