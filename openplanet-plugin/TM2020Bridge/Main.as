@@ -8,17 +8,8 @@
 //   POST /map/blocks/remove
 //   POST /map/save
 //   POST /map/open
-//   POST /manialink/preview
-//   POST /manialink/clear
-//   GET  /manialink/current
-//   GET  /manialink/events
-//   POST /manialink/events
-//   POST /manialink/events/clear
 
 Net::Socket@ g_server;
-string g_currentManialinkXml = "";
-array<string> g_recentManialinkEvents;
-const uint MaxRecentManialinkEvents = 50;
 
 void Main()
 {
@@ -86,17 +77,10 @@ void HandleClient(Net::Socket@ client)
     {
         bool mapEditorOpen = (cast<CGameCtnEditorFree>(GetApp().Editor) !is null);
         bool editorBaseOpen = (GetApp().EditorBase !is null);
-        bool interfaceDesignerOpen = (cast<CGameEditorManialink>(GetApp().Editor) !is null)
-            || (cast<CGameEditorManialink>(GetApp().EditorBase) !is null);
-        bool moduleEditorOpen = (cast<CGameEditorModule>(GetApp().Editor) !is null);
 
         responseBody = '{"running":true'
-            + ',"editor_open":' + ((mapEditorOpen || interfaceDesignerOpen || moduleEditorOpen) ? 'true' : 'false')
             + ',"editor_base":' + (editorBaseOpen ? 'true' : 'false')
             + ',"map_editor":' + (mapEditorOpen ? 'true' : 'false')
-            + ',"interface_designer":' + (interfaceDesignerOpen ? 'true' : 'false')
-            + ',"module_editor":' + (moduleEditorOpen ? 'true' : 'false')
-            + ',"manialink_preview":' + (g_currentManialinkXml.Length > 0 ? 'true' : 'false')
             + '}';
         status = 200;
     }
@@ -191,120 +175,6 @@ void HandleClient(Net::Socket@ client)
         {
             responseBody = '{"error":"' + JsonEscape(err) + '"}';
             status = 400;
-        }
-    }
-    else if (method == "POST" && path == "/manialink/preview")
-    {
-        if (body.Length == 0)
-        {
-            responseBody = '{"error":"empty request body"}';
-            status = 400;
-        }
-        else
-        {
-            string err = ApplyManialinkPreview(body);
-            if (err.Length == 0)
-            {
-                g_currentManialinkXml = body;
-                responseBody = '{"preview":true,"chars":' + body.Length + '}';
-                status = 200;
-                print("TM2020Bridge: ManiaLink preview updated (" + body.Length + " chars)");
-            }
-            else
-            {
-                responseBody = '{"error":"' + JsonEscape(err) + '"}';
-                status = 400;
-            }
-        }
-    }
-    else if (method == "POST" && path == "/manialink/clear")
-    {
-        string err = ApplyManialinkPreview("");
-        if (err.Length == 0)
-        {
-            g_currentManialinkXml = "";
-            responseBody = '{"preview":false}';
-            status = 200;
-            print("TM2020Bridge: ManiaLink preview cleared");
-        }
-        else
-        {
-            responseBody = '{"error":"' + JsonEscape(err) + '"}';
-            status = 400;
-        }
-    }
-    else if (method == "GET" && path == "/manialink/current")
-    {
-        if (g_currentManialinkXml.Length == 0)
-        {
-            status = 404;
-        }
-        else
-        {
-            SendResponse(client, 200, "application/xml", g_currentManialinkXml);
-            client.Close();
-            return;
-        }
-    }
-    else if (method == "GET" && path == "/layers")
-    {
-        responseBody = GetUiLayersJson();
-        status = 200;
-    }
-    else if (method == "GET" && path.Length > 8 && path.SubStr(0, 8) == "/layers/")
-    {
-        string indexText = path.SubStr(8, path.Length - 8);
-        string layerXml = "";
-        string err = GetUiLayerXml(indexText, layerXml);
-        if (err.Length > 0)
-        {
-            responseBody = '{"error":"' + JsonEscape(err) + '"}';
-            status = 404;
-        }
-        else
-        {
-            SendResponse(client, 200, "application/xml", layerXml);
-            client.Close();
-            return;
-        }
-    }
-    else if (method == "GET" && path == "/manialink/events")
-    {
-        responseBody = GetRecentManialinkEventsJson();
-        status = 200;
-    }
-    else if (method == "POST" && path == "/manialink/events")
-    {
-        if (body.Length == 0)
-        {
-            responseBody = '{"error":"empty request body"}';
-            status = 400;
-        }
-        else
-        {
-            AddRecentManialinkEvent(body);
-            responseBody = '{"recorded":true,"events":' + g_recentManialinkEvents.Length + '}';
-            status = 200;
-        }
-    }
-    else if (method == "POST" && path == "/manialink/events/clear")
-    {
-        g_recentManialinkEvents.Resize(0);
-        responseBody = '{"events":0}';
-        status = 200;
-    }
-    else if (method == "GET" && path == "/interface-designer/selection")
-    {
-        auto designer = GetInterfaceDesigner();
-        if (designer is null)
-        {
-            responseBody = '{"error":"interface designer not open"}';
-            status = 400;
-        }
-        else
-        {
-            responseBody = GetInterfaceDesignerSelectionJson(designer);
-            status = 200;
         }
     }
     else
@@ -838,81 +708,6 @@ bool JsonBool(Json::Value@ obj, const string &in key, bool fallback)
     return result;
 }
 
-string ApplyManialinkPreview(const string &in xml)
-{
-    auto editor = cast<CGameCtnEditorFree>(GetApp().Editor);
-    if (editor is null)
-        return "map editor not open";
-
-    auto pmt = editor.PluginMapType;
-    if (pmt is null)
-        return "PluginMapType not available";
-
-    pmt.ManialinkText = xml;
-    return "";
-}
-
-CGameEditorManialink@ GetInterfaceDesigner()
-{
-    auto designer = cast<CGameEditorManialink>(GetApp().Editor);
-    if (designer !is null)
-        return designer;
-
-    return cast<CGameEditorManialink>(GetApp().EditorBase);
-}
-
-void AddRecentManialinkEvent(const string &in body)
-{
-    g_recentManialinkEvents.InsertLast(body);
-    while (g_recentManialinkEvents.Length > MaxRecentManialinkEvents)
-        g_recentManialinkEvents.RemoveAt(0);
-}
-
-string GetRecentManialinkEventsJson()
-{
-    string json = '{"events":[';
-    for (uint i = 0; i < g_recentManialinkEvents.Length; i++)
-    {
-        if (i > 0)
-            json += ',';
-
-        json += '{"index":' + i + ',"body":"' + JsonEscape(g_recentManialinkEvents[i]) + '"}';
-    }
-
-    return json + ']}';
-}
-
-string GetInterfaceDesignerSelectionJson(CGameEditorManialink@ designer)
-{
-    return '{"open":true'
-        + ',"control_id":"' + JsonEscape(ToJsonString(designer.ControlId)) + '"'
-        + ',"class":"' + JsonEscape(ToJsonString(designer.Class)) + '"'
-        + ',"text":"' + JsonEscape(ToJsonString(designer.Text)) + '"'
-        + ',"text_id":"' + JsonEscape(ToJsonString(designer.TextId)) + '"'
-        + ',"action":"' + JsonEscape(ToJsonString(designer.Action)) + '"'
-        + ',"pos":{"x":"' + JsonEscape(ToJsonString(designer.PosnX)) + '","y":"' + JsonEscape(ToJsonString(designer.PosnY)) + '","z":"' + JsonEscape(ToJsonString(designer.PosnZ)) + '"}'
-        + ',"size":{"width":"' + JsonEscape(ToJsonString(designer.SizenWidth)) + '","height":"' + JsonEscape(ToJsonString(designer.SizenHeight)) + '"}'
-        + ',"scale":"' + JsonEscape(ToJsonString(designer.Scale)) + '"'
-        + ',"rotation":"' + JsonEscape(ToJsonString(designer.Rot)) + '"'
-        + ',"align":{"h":"' + JsonEscape(ToJsonString(designer.Halign)) + '","v":"' + JsonEscape(ToJsonString(designer.Valign)) + '"}'
-        + ',"style":"' + JsonEscape(ToJsonString(designer.Style)) + '"'
-        + ',"substyle":"' + JsonEscape(ToJsonString(designer.Substyle)) + '"'
-        + ',"text_style":"' + JsonEscape(ToJsonString(designer.StyleText)) + '"'
-        + ',"text_size":"' + JsonEscape(ToJsonString(designer.TextSize)) + '"'
-        + ',"text_font":"' + JsonEscape(ToJsonString(designer.TextFont)) + '"'
-        + ',"image":"' + JsonEscape(ToJsonString(designer.Image)) + '"'
-        + ',"image_focus":"' + JsonEscape(ToJsonString(designer.ImageFocus)) + '"'
-        + ',"url":"' + JsonEscape(ToJsonString(designer.Url)) + '"'
-        + ',"manialink":"' + JsonEscape(ToJsonString(designer.Manialink)) + '"'
-        + ',"colors":{"text":"' + JsonEscape(ToJsonString(designer.TextColor)) + '","bg":"' + JsonEscape(ToJsonString(designer.BgColor)) + '","focus1":"' + JsonEscape(ToJsonString(designer.FocusAreaColor1)) + '","focus2":"' + JsonEscape(ToJsonString(designer.FocusAreaColor2)) + '"}'
-        + ',"hidden":' + (designer.ButtonHidden ? 'true' : 'false')
-        + ',"autoscale":' + (designer.ButtonAutoscale ? 'true' : 'false')
-        + ',"autoscale_fixed_width":' + (designer.ButtonAutoscaleFixedWidth ? 'true' : 'false')
-        + ',"translate":' + (designer.ButtonTranslate ? 'true' : 'false')
-        + ',"frame_layout_editor":' + (designer.FrameLayoutEditor !is null ? 'true' : 'false')
-        + '}';
-}
-
 string ToJsonString(const wstring &in value)
 {
     return Text::StripFormatCodes(value);
@@ -929,111 +724,6 @@ void SendResponse(Net::Socket@ client, int status, const string &in contentType,
         + body;
 
     client.WriteRaw(response);
-}
-
-// Server-sent HUD layers, read off the local client.
-//
-// This is the only way to see what a Nadeo UI module actually renders: the module scripts
-// live in the title pack and are not published, but ManialinkPageUtf8 is the XML they
-// produce, live. AttachId is Unassigned on every layer in Trackmania 2020, so the
-// <manialink> opening tag is the identifier (see _W7Probe).
-//
-// Requires being connected to a server. ClientManiaAppPlayground is null in the menus.
-CGameManiaAppPlayground@ GetPlaygroundManiaApp()
-{
-    auto app = GetApp();
-    if (app is null) return null;
-
-    auto network = cast<CTrackManiaNetwork>(app.Network);
-    if (network is null) return null;
-
-    return network.ClientManiaAppPlayground;
-}
-
-string LayerTypeName(CGameUILayer::EUILayerType type)
-{
-    switch (type) {
-        case CGameUILayer::EUILayerType::Normal:            return "Normal";
-        case CGameUILayer::EUILayerType::ScoresTable:       return "ScoresTable";
-        case CGameUILayer::EUILayerType::ScreenIn3d:        return "ScreenIn3d";
-        case CGameUILayer::EUILayerType::AltMenu:           return "AltMenu";
-        case CGameUILayer::EUILayerType::Markers:           return "Markers";
-        case CGameUILayer::EUILayerType::CutScene:          return "CutScene";
-        case CGameUILayer::EUILayerType::InGameMenu:        return "InGameMenu";
-        case CGameUILayer::EUILayerType::EditorPlugin:      return "EditorPlugin";
-        case CGameUILayer::EUILayerType::ManiaplanetPlugin: return "ManiaplanetPlugin";
-        case CGameUILayer::EUILayerType::ManiaplanetMenu:   return "ManiaplanetMenu";
-        case CGameUILayer::EUILayerType::LoadingScreen:     return "LoadingScreen";
-    }
-    return "Unknown(" + int(type) + ")";
-}
-
-// The <manialink> opening tag, which carries the id attribute. Short enough to list.
-string ManialinkTag(const string &in xml)
-{
-    if (xml.Length == 0) return "";
-
-    int at = xml.IndexOf("<manialink");
-    if (at < 0) return "";
-
-    uint remaining = xml.Length - uint(at);
-    uint take = remaining;
-    if (take > 160) take = 160;
-    return xml.SubStr(uint(at), take);
-}
-
-string GetUiLayersJson()
-{
-    auto maniaApp = GetPlaygroundManiaApp();
-    if (maniaApp is null)
-    {
-        return '{"connected":false,"layers":[],"error":"not connected to a server"}';
-    }
-
-    string json = '{"connected":true,"layers":[';
-    for (uint i = 0; i < maniaApp.UILayers.Length; i++)
-    {
-        auto layer = maniaApp.UILayers[i];
-        if (layer is null) continue;
-
-        string xml = layer.ManialinkPageUtf8;
-        if (i > 0) json += ",";
-        json += '{"index":' + i
-            + ',"attachId":"' + JsonEscape(layer.AttachId) + '"'
-            + ',"type":"' + JsonEscape(LayerTypeName(layer.Type)) + '"'
-            + ',"visible":' + (layer.IsVisible ? "true" : "false")
-            + ',"animInProgress":' + (layer.AnimInProgress ? "true" : "false")
-            + ',"scriptRunning":' + (layer.IsLocalPageScriptRunning ? "true" : "false")
-            + ',"xmlLength":' + xml.Length
-            + ',"tag":"' + JsonEscape(ManialinkTag(xml)) + '"'
-            + '}';
-    }
-    json += "]}";
-    return json;
-}
-
-// Returns "" on success and writes the XML to _xml, otherwise an error string.
-string GetUiLayerXml(const string &in indexText, string &out _xml)
-{
-    _xml = "";
-
-    auto maniaApp = GetPlaygroundManiaApp();
-    if (maniaApp is null) return "not connected to a server";
-
-    for (uint i = 0; i < indexText.Length; i++)
-    {
-        if (!IsDigit(indexText.SubStr(i, 1))) return "layer index must be a number";
-    }
-    if (indexText.Length == 0) return "layer index must be a number";
-
-    uint index = Text::ParseUInt(indexText);
-    if (index >= maniaApp.UILayers.Length) return "no layer at index " + index;
-
-    auto layer = maniaApp.UILayers[index];
-    if (layer is null) return "no layer at index " + index;
-
-    _xml = layer.ManialinkPageUtf8;
-    return "";
 }
 
 string JsonEscape(const string &in value)
